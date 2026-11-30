@@ -37,28 +37,6 @@
   .page { display: none; position: relative; z-index: 1; min-height: 100vh; }
   .page.active { display: flex; }
 
-  /* ── Language bar ── */
-  .lang-bar {
-    position: fixed; top: 0; right: 0; z-index: 100;
-    display: flex; align-items: center; gap: .6rem;
-    padding: .6rem 1rem; max-width: min(60vw, 420px);
-  }
-  .lang-select {
-    background: var(--panel); border: 1px solid var(--border);
-    color: var(--text); font-family: inherit; font-size: .78rem;
-    padding: .35rem .6rem; border-radius: 6px; cursor: pointer; outline: none;
-    transition: border-color .2s;
-  }
-  .lang-select:focus, .lang-select:hover { border-color: var(--accent); }
-  .lang-disclaimer {
-    font-size: .68rem; color: var(--muted); line-height: 1.3;
-    max-width: 260px; text-align: right;
-  }
-  @media (max-width: 640px) {
-    .lang-bar { position: static; max-width: 100%; padding: .75rem 1rem 0; justify-content: flex-end; }
-    .lang-disclaimer { max-width: 180px; }
-  }
-
   #page-search { align-items: center; justify-content: center; padding: 2rem; }
   .search-card {
     background: var(--panel); border: 1px solid var(--border);
@@ -129,6 +107,20 @@
   .btn-query:hover { opacity: .9; }
   .btn-query:active { transform: scale(.98); }
   .btn-query:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-download {
+    width: 100%; padding: .7rem; margin-top: .7rem;
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 8px; cursor: pointer;
+    font-family: 'Rajdhani', sans-serif; font-size: 1rem; letter-spacing: 1px;
+    transition: background .2s;
+  }
+  .btn-download:hover { background: rgba(0,212,255,.1); }
+  .btn-download:disabled { opacity: .5; cursor: not-allowed; }
+  .dl-link {
+    display: block; text-align: center; color: var(--success);
+    font-weight: 600; text-decoration: none; padding: .4rem;
+  }
+  .dl-link:hover { text-decoration: underline; }
   .error-msg {
     background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
     color: #fca5a5; border-radius: 8px; padding: .7rem 1rem;
@@ -257,34 +249,24 @@
 </head>
 <body>
 
-<!-- Language bar (always visible, floats above both pages) -->
-<div class="lang-bar">
-  <select id="lang-select" class="lang-select" onchange="setLanguage(this.value)">
-    <option value="zh-TW">繁體中文</option>
-    <option value="zh-CN">简体中文</option>
-    <option value="en">English</option>
-  </select>
-  <span class="lang-disclaimer" id="lang-disclaimer">本網站使用AI翻譯，翻譯內容可能存在誤差。</span>
-</div>
-
 <!-- PAGE 1 -->
 <div id="page-search" class="page active">
   <div class="search-card">
     <div class="logo-wrap">
       <div class="logo-icon"><img src="https://raw.githubusercontent.com/Rappy13/vr-system-api/main/public/res/Fire_away_icon.png" alt="icon" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;"></div>
       <div class="logo-title">FireAway XR</div>
-      <div class="logo-sub" data-i18n="subtitle">訓練紀錄查詢系統</div>
+      <div class="logo-sub">訓練紀錄查詢系統</div>
     </div>
     <div class="field-group">
       <label class="field-label" for="input-serial">Email</label>
       <input id="input-serial" class="field-input" type="text"
-             data-i18n-placeholder="placeholderEmail" placeholder="輸入Email" autocomplete="off" spellcheck="false">
+             placeholder="輸入Email" autocomplete="off" spellcheck="false">
     </div>
     <div class="field-group">
-      <label class="field-label" data-i18n="labelDate">訓練日期</label>
+      <label class="field-label">訓練日期</label>
       <div class="date-mode-toggle">
-        <button class="date-mode-btn active" id="btn-mode-single" data-i18n="modeSingle" onclick="setDateMode('single')">單日</button>
-        <button class="date-mode-btn" id="btn-mode-range" data-i18n="modeRange" onclick="setDateMode('range')">日期區間</button>
+        <button class="date-mode-btn active" id="btn-mode-single" onclick="setDateMode('single')">單日</button>
+        <button class="date-mode-btn" id="btn-mode-range" onclick="setDateMode('range')">日期區間</button>
       </div>
       <!-- 單日 -->
       <div id="date-single">
@@ -299,11 +281,12 @@
         </div>
       </div>
     </div>
-    <button id="btn-query" class="btn-query" data-i18n="btnQuery" onclick="doQuery()">查詢訓練紀錄</button>
+    <button id="btn-query" class="btn-query" onclick="doQuery()">查詢訓練紀錄</button>
+    <button id="btn-download" class="btn-download" onclick="doDownload()">⬇ 下載更新檔（請輸入已登錄的 Email）</button>
     <a href="https://rappy13.github.io/vr-system-api/public/record_manual.html" target="_blank"
        style="display:block;text-align:center;margin-top:.85rem;font-size:.8rem;color:var(--muted);text-decoration:none;transition:color .2s"
        onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--muted)'">
-      📖 <span data-i18n="userGuide">使用說明</span>
+      📖 使用說明
     </a>
     <div id="error-msg" class="error-msg"></div>
     <div id="progress-log" class="progress-log"></div>
@@ -313,31 +296,31 @@
 <!-- PAGE 2 -->
 <div id="page-result" class="page">
   <div class="result-header">
-    <button class="btn-back" onclick="goBack()"><span data-i18n="btnBack">← 返回查詢</span></button>
+    <button class="btn-back" onclick="goBack()">← 返回查詢</button>
     <div class="result-meta">
-      <div class="meta-chip"><span data-i18n="labelUser">使用者：</span><span id="meta-serial">—</span></div>
-      <div class="meta-chip"><span data-i18n="labelDate2">日期：</span><span id="meta-date">—</span></div>
-      <div class="meta-chip" id="meta-count-chip">共 <span id="meta-count">0</span> 筆紀錄</div>
+      <div class="meta-chip">使用者：<span id="meta-serial">—</span></div>
+      <div class="meta-chip">日期：<span id="meta-date">—</span></div>
+      <div class="meta-chip">共 <span id="meta-count">0</span> 筆紀錄</div>
     </div>
-    <button class="btn-export" onclick="exportCSV()">⬇ <span data-i18n="btnExport">匯出 CSV</span></button>
+    <button class="btn-export" onclick="exportCSV()">⬇ 匯出 CSV</button>
     <a href="https://rappy13.github.io/vr-system-api/public/record_manual.html" target="_blank"
        style="display:inline-flex;align-items:center;gap:.35rem;padding:.45rem 1rem;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:.85rem;text-decoration:none;transition:border-color .2s,color .2s"
        onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'"
        onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
-      📖 <span data-i18n="userGuide">使用說明</span>
+      📖 使用說明
     </a>
   </div>
 
   <!-- Scene filter -->
   <div class="scene-filter" id="scene-filter">
     <div class="scene-filter-header" onclick="toggleSceneFilter()">
-      <span class="scene-filter-title" data-i18n="sceneFilterTitle">場景篩選</span>
+      <span class="scene-filter-title">場景篩選</span>
       <span class="scene-filter-summary" id="scene-filter-summary">全部顯示</span>
       <span class="scene-filter-arrow">▼</span>
     </div>
     <div class="scene-filter-body" id="scene-filter-body">
-      <button class="scene-batch-btn" data-i18n="selectAll" onclick="setAllScenes(true)">全選</button>
-      <button class="scene-batch-btn" data-i18n="selectNone" onclick="setAllScenes(false)">全不選</button>
+      <button class="scene-batch-btn" onclick="setAllScenes(true)">全選</button>
+      <button class="scene-batch-btn" onclick="setAllScenes(false)">全不選</button>
       <div class="scene-chip-divider"></div>
       <!-- chips injected by JS -->
     </div>
@@ -347,33 +330,34 @@
       <thead>
         <tr class="col-group">
           <th colspan="1"></th>
-          <th colspan="4" data-i18n="thGroupBasic">基本資訊</th>
-          <th colspan="7" style="color:rgba(255,165,0,.7)" data-i18n="thGroupOps">操作評估</th>
-          <th colspan="4" data-i18n="thGroupResult">滅火結果</th>
-          <th colspan="1" style="color:rgba(251,191,36,.8)" data-i18n="thGroupRating">綜合評定</th>
+          <th colspan="5">基本資訊</th>
+          <th colspan="7" style="color:rgba(255,165,0,.7)">操作評估</th>
+          <th colspan="4">滅火結果</th>
+          <th colspan="1" style="color:rgba(251,191,36,.8)">綜合評定</th>
         </tr>
         <tr>
           <th>#</th>
           <th class="accent" id="th-time" onclick="toggleTimeSort()"
               style="cursor:pointer;user-select:none;white-space:nowrap">
-            <span data-i18n="thTime">時間</span> <span id="sort-arrow" style="font-size:.65rem;opacity:.7">↑</span>
+            時間 <span id="sort-arrow" style="font-size:.65rem;opacity:.7">↑</span>
           </th>
-          <th class="accent" data-i18n="thStudentCode">學員代碼</th>
-          <th data-i18n="thScene">場景</th>
-          <th data-i18n="thOpCount">操作次數</th>
-          <th data-i18n="thSelectFE">選擇滅火器</th>
-          <th data-i18n="thTrial20s">20秒內試噴</th>
-          <th data-i18n="thTrialOutside">有效射程外試噴</th>
-          <th data-i18n="thTrialDistance">試噴距離</th>
-          <th data-i18n="thFireMaxRange">最大射程開始滅火</th>
-          <th data-i18n="thFireDistance">開始滅火距離</th>
-          <th data-i18n="thNoOilSplash">油不濺出(全程)</th>
-          <th data-i18n="thNoIntermittent">噴射無斷續</th>
-          <th data-i18n="thSuccess">滅火成功</th>
-          <th data-i18n="thCompleteTime">完成時間</th>
-          <th data-i18n="thSpWrong">特殊失誤</th>
-          <th data-i18n="thOtherDetails">其他操作細項</th>
-          <th data-i18n="thRating">綜合評定</th>
+          <th class="accent">學員代碼</th>
+          <th>場景</th>
+          <th>難易度</th>
+          <th>操作次數</th>
+          <th>選擇滅火器</th>
+          <th>20秒內試噴</th>
+          <th>有效射程外試噴</th>
+          <th>試噴距離</th>
+          <th>最大射程開始滅火</th>
+          <th>開始滅火距離</th>
+          <th>油不濺出(全程)</th>
+          <th>噴射無斷續</th>
+          <th>滅火成功</th>
+          <th>完成時間</th>
+          <th>特殊失誤</th>
+          <th>其他操作細項</th>
+          <th>綜合評定</th>
         </tr>
       </thead>
       <tbody id="result-body"></tbody>
@@ -384,167 +368,6 @@
 <script>
 const BASE = 'https://vr-system-api.onrender.com';
 let lastData = null;
-let activeScenes = new Set();
-
-/* ══════════════════════════════════════════════════════════════════
-   I18N — 語言字典 (zh-TW / zh-CN / en)
-   ══════════════════════════════════════════════════════════════════ */
-let currentLang = 'zh-TW';
-
-const STRINGS = {
-  subtitle:        { 'zh-TW': '訓練紀錄查詢系統', 'zh-CN': '训练记录查询系统', 'en': 'Training Record Query System' },
-  placeholderEmail:{ 'zh-TW': '輸入Email', 'zh-CN': '输入Email', 'en': 'Enter Email' },
-  labelDate:       { 'zh-TW': '訓練日期', 'zh-CN': '训练日期', 'en': 'Training Date' },
-  modeSingle:      { 'zh-TW': '單日', 'zh-CN': '单日', 'en': 'Single Day' },
-  modeRange:       { 'zh-TW': '日期區間', 'zh-CN': '日期区间', 'en': 'Date Range' },
-  btnQuery:        { 'zh-TW': '查詢訓練紀錄', 'zh-CN': '查询训练记录', 'en': 'Query Training Records' },
-  btnQueryLoading: { 'zh-TW': '查詢中…', 'zh-CN': '查询中…', 'en': 'Querying…' },
-  userGuide:       { 'zh-TW': '使用說明', 'zh-CN': '使用说明', 'en': 'User Guide' },
-  btnBack:         { 'zh-TW': '← 返回查詢', 'zh-CN': '← 返回查询', 'en': '← Back to Query' },
-  labelUser:       { 'zh-TW': '使用者：', 'zh-CN': '用户：', 'en': 'User: ' },
-  labelDate2:      { 'zh-TW': '日期：', 'zh-CN': '日期：', 'en': 'Date: ' },
-  metaCountLabel:  { 'zh-TW': '共 {count} 筆紀錄', 'zh-CN': '共 {count} 条记录', 'en': '{count} records total' },
-  btnExport:       { 'zh-TW': '匯出 CSV', 'zh-CN': '导出 CSV', 'en': 'Export CSV' },
-  sceneFilterTitle:{ 'zh-TW': '場景篩選', 'zh-CN': '场景筛选', 'en': 'Scene Filter' },
-  sceneFilterAll:  { 'zh-TW': '全部顯示', 'zh-CN': '全部显示', 'en': 'Showing All' },
-  sceneFilterPart: { 'zh-TW': '顯示 {active} / {total} 個場景', 'zh-CN': '显示 {active} / {total} 个场景', 'en': 'Showing {active} / {total} scenes' },
-  selectAll:       { 'zh-TW': '全選', 'zh-CN': '全选', 'en': 'Select All' },
-  selectNone:      { 'zh-TW': '全不選', 'zh-CN': '全不选', 'en': 'Select None' },
-  thGroupBasic:    { 'zh-TW': '基本資訊', 'zh-CN': '基本信息', 'en': 'Basic Info' },
-  thGroupOps:      { 'zh-TW': '操作評估', 'zh-CN': '操作评估', 'en': 'Operation Assessment' },
-  thGroupResult:   { 'zh-TW': '滅火結果', 'zh-CN': '灭火结果', 'en': 'Extinguishing Result' },
-  thGroupRating:   { 'zh-TW': '綜合評定', 'zh-CN': '综合评定', 'en': 'Overall Rating' },
-  thTime:          { 'zh-TW': '時間', 'zh-CN': '时间', 'en': 'Time' },
-  thStudentCode:   { 'zh-TW': '學員代碼', 'zh-CN': '学员代码', 'en': 'Student Code' },
-  thScene:         { 'zh-TW': '場景', 'zh-CN': '场景', 'en': 'Scene' },
-  thOpCount:       { 'zh-TW': '操作次數', 'zh-CN': '操作次数', 'en': 'Operation Count' },
-  thSelectFE:      { 'zh-TW': '選擇滅火器', 'zh-CN': '选择灭火器', 'en': 'Extinguisher Selected' },
-  thTrial20s:      { 'zh-TW': '20秒內試噴', 'zh-CN': '20秒内试喷', 'en': 'Trial Spray Within 20s' },
-  thTrialOutside:  { 'zh-TW': '有效射程外試噴', 'zh-CN': '有效射程外试喷', 'en': 'Trial Spray Outside Range' },
-  thTrialDistance: { 'zh-TW': '試噴距離', 'zh-CN': '试喷距离', 'en': 'Trial Spray Distance' },
-  thFireMaxRange:  { 'zh-TW': '最大射程開始滅火', 'zh-CN': '最大射程开始灭火', 'en': 'Start at Max Range' },
-  thFireDistance:  { 'zh-TW': '開始滅火距離', 'zh-CN': '开始灭火距离', 'en': 'Start Distance' },
-  thNoOilSplash:   { 'zh-TW': '油不濺出(全程)', 'zh-CN': '油不溅出(全程)', 'en': 'No Oil Splash (Entire Process)' },
-  thNoIntermittent:{ 'zh-TW': '噴射無斷續', 'zh-CN': '喷射无断续', 'en': 'Continuous Spray' },
-  thSuccess:       { 'zh-TW': '滅火成功', 'zh-CN': '灭火成功', 'en': 'Extinguishing Success' },
-  thCompleteTime:  { 'zh-TW': '完成時間', 'zh-CN': '完成时间', 'en': 'Completion Time' },
-  thSpWrong:       { 'zh-TW': '特殊失誤', 'zh-CN': '特殊失误', 'en': 'Special Errors' },
-  thOtherDetails:  { 'zh-TW': '其他操作細項', 'zh-CN': '其他操作细项', 'en': 'Other Details' },
-  thRating:        { 'zh-TW': '綜合評定', 'zh-CN': '综合评定', 'en': 'Overall Rating' },
-  subIndexLabel:   { 'zh-TW': '第 {n} 次', 'zh-CN': '第 {n} 次', 'en': 'Attempt {n}' },
-  badgePass:       { 'zh-TW': '✔ 通過', 'zh-CN': '✔ 通过', 'en': '✔ Pass' },
-  badgeFail:       { 'zh-TW': '✘ 不通過', 'zh-CN': '✘ 不通过', 'en': '✘ Fail' },
-  badgeNone:       { 'zh-TW': '無', 'zh-CN': '无', 'en': 'None' },
-  boolPass:        { 'zh-TW': '通過', 'zh-CN': '通过', 'en': 'Pass' },
-  boolFail:        { 'zh-TW': '不通過', 'zh-CN': '不通过', 'en': 'Fail' },
-  dash:            { 'zh-TW': '—', 'zh-CN': '—', 'en': '—' },
-  csvFilePrefix:   { 'zh-TW': 'VR訓練', 'zh-CN': 'VR训练', 'en': 'VR_Training' },
-  errNoEmailOrCode:{ 'zh-TW': '請輸入學員代碼或 Email', 'zh-CN': '请输入学员代码或 Email', 'en': 'Please enter a student code or Email' },
-  errNoDate:       { 'zh-TW': '請選擇日期', 'zh-CN': '请选择日期', 'en': 'Please select a date' },
-  errNoDateRange:  { 'zh-TW': '請選擇起訖日期', 'zh-CN': '请选择起讫日期', 'en': 'Please select start and end dates' },
-  errDateOrder:    { 'zh-TW': '起始日期不可晚於結束日期', 'zh-CN': '起始日期不可晚于结束日期', 'en': 'Start date cannot be later than end date' },
-  errNoEmailFound: { 'zh-TW': '找不到該 Email，請確認後重試', 'zh-CN': '找不到该 Email，请确认后重试', 'en': 'Email not found, please check and try again' },
-  errNoCodeFound:  { 'zh-TW': '找不到該學員代碼，請確認後重試', 'zh-CN': '找不到该学员代码，请确认后重试', 'en': 'Student code not found, please check and try again' },
-  errNoUserData:   { 'zh-TW': '無法取得學員資料', 'zh-CN': '无法取得学员资料', 'en': 'Unable to retrieve student data' },
-  errNoRecords:    { 'zh-TW': '該學員查無任何訓練紀錄', 'zh-CN': '该学员查无任何训练记录', 'en': 'No training records found for this student' },
-  errNoRecordsForDate: { 'zh-TW': '在 {date} 查無訓練紀錄（共有 {count} 筆其他日期紀錄）', 'zh-CN': '在 {date} 查无训练记录（共有 {count} 条其他日期记录）', 'en': 'No records found on {date} ({count} records exist on other dates)' },
-  errAnalysisEmpty:{ 'zh-TW': '分析後無有效資料', 'zh-CN': '分析后无有效资料', 'en': 'No valid data after analysis' },
-  errGeneral:      { 'zh-TW': '發生錯誤：{msg}', 'zh-CN': '发生错误：{msg}', 'en': 'An error occurred: {msg}' },
-  logSearchingStudent: { 'zh-TW': '🔍 查詢學員資料…', 'zh-CN': '🔍 查询学员资料…', 'en': '🔍 Searching for student data…' },
-  logFoundStudent: { 'zh-TW': '✔ 找到學員', 'zh-CN': '✔ 找到学员', 'en': '✔ Student found' },
-  logLoadingRecords:{ 'zh-TW': '📋 載入訓練紀錄…', 'zh-CN': '📋 载入训练记录…', 'en': '📋 Loading training records…' },
-  logFoundRecords: { 'zh-TW': '✔ 找到 {count} 筆紀錄，開始分析…', 'zh-CN': '✔ 找到 {count} 条记录，开始分析…', 'en': '✔ Found {count} records, analyzing…' },
-  logNoPressData:  { 'zh-TW': '⚠ 第 {n} 筆無 press_data，記為失敗', 'zh-CN': '⚠ 第 {n} 条无 press_data，记为失败', 'en': '⚠ Record {n} has no press_data, marked as failed' },
-  logNoOpData:     { 'zh-TW': '無操作資料', 'zh-CN': '无操作资料', 'en': 'No operation data' },
-  logProcessingRecord: { 'zh-TW': '📋 處理第 {i} / {total} 筆紀錄（共 {count} 次操作）…', 'zh-CN': '📋 处理第 {i} / {total} 条记录（共 {count} 次操作）…', 'en': '📋 Processing record {i} / {total} ({count} operations)…' },
-  logAnalyzingOp:  { 'zh-TW': '⚙ 分析第 {i} 筆 / 操作 {j} / {total}…', 'zh-CN': '⚙ 分析第 {i} 条 / 操作 {j} / {total}…', 'en': '⚙ Analyzing record {i} / operation {j} of {total}…' },
-  logAnalyzeFailed:{ 'zh-TW': '⚠ 第 {i} 筆 / 操作 {j} 分析請求失敗', 'zh-CN': '⚠ 第 {i} 条 / 操作 {j} 分析请求失败', 'en': '⚠ Record {i} / operation {j} analysis request failed' },
-  logDone:         { 'zh-TW': '✔ 完成！共 {count} 筆', 'zh-CN': '✔ 完成！共 {count} 条', 'en': '✔ Done! {count} records total' },
-  ratingGold:      { 'zh-TW': '🥇 金牌高手 成功', 'zh-CN': '🥇 金牌高手 成功', 'en': '🥇 Gold Medal Expert – Success' },
-  ratingSilver:    { 'zh-TW': '🥈 銀牌高手 成功', 'zh-CN': '🥈 银牌高手 成功', 'en': '🥈 Silver Medal Expert – Success' },
-  ratingBronze:    { 'zh-TW': '🥉 銅牌高手 成功', 'zh-CN': '🥉 铜牌高手 成功', 'en': '🥉 Bronze Medal Expert – Success' },
-  ratingLucky70:   { 'zh-TW': '70分的僥倖成功', 'zh-CN': '70分的侥幸成功', 'en': 'Lucky Success (70 pts)' },
-  ratingLucky60:   { 'zh-TW': '60分的僥倖成功', 'zh-CN': '60分的侥幸成功', 'en': 'Lucky Success (60 pts)' },
-  ratingFail:      { 'zh-TW': '失敗', 'zh-CN': '失败', 'en': 'Failed' },
-  sp_upperPan:     { 'zh-TW': '先打上方油盤', 'zh-CN': '先打上方油盘', 'en': 'Hit Upper Oil Pan First' },
-  sp_backfire:     { 'zh-TW': '發生回火', 'zh-CN': '发生回火', 'en': 'Backfire Occurred' },
-  sp_wrongQuiz:    { 'zh-TW': '問答題選錯', 'zh-CN': '问答题选错', 'en': 'Wrong Quiz Answer' },
-  sp_wrongSource:  { 'zh-TW': '先打錯誤火源', 'zh-CN': '先打错误火源', 'en': 'Hit Wrong Fire Source First' },
-  sp_generic:      { 'zh-TW': '特殊錯誤', 'zh-CN': '特殊错误', 'en': 'Special Error' },
-  langDisclaimer:  { 'zh-TW': '本網站使用AI翻譯，翻譯內容可能存在誤差。', 'zh-CN': '本网站使用AI翻译，翻译内容可能存在误差。', 'en': 'This website uses AI translation; translated content may contain inaccuracies.' },
-};
-
-const SCENE_NAMES = {
-  'zh-TW': {0:'單層油盤',1:'雙層油盤',2:'障礙物油盤1',3:'障礙物油盤2',4:'水泥牆油盤',5:'電器火災',6:'電線火災',7:'油鍋火災',8:'瓦斯管線火災',9:'紙箱火災',10:'機車火災',11:'加熱設備火災',12:'B類油桶火災',13:'馬達接風管火災',14:'機台內部火災'},
-  'zh-CN': {0:'单层油盘',1:'双层油盘',2:'障碍物油盘1',3:'障碍物油盘2',4:'水泥墙油盘',5:'电器火灾',6:'电线火灾',7:'油锅火灾',8:'瓦斯管线火灾',9:'纸箱火灾',10:'机车火灾',11:'加热设备火灾',12:'B类油桶火灾',13:'马达接风管火灾',14:'机台内部火灾'},
-  'en':    {0:'Single-layer Oil Pan',1:'Double-layer Oil Pan',2:'Obstacle Oil Pan 1',3:'Obstacle Oil Pan 2',4:'Concrete Wall Oil Pan',5:'Electrical Fire',6:'Electrical Wire Fire',7:'Cooking Oil Fire',8:'Gas Pipeline Fire',9:'Cardboard Box Fire',10:'Motorcycle Fire',11:'Heating Equipment Fire',12:'Class B Oil Drum Fire',13:'Motor Duct Fire',14:'Internal Machine Fire'}
-};
-const FE_NAMES = {
-  'zh-TW': {0:'乾粉滅火器',1:'CO₂滅火器',2:'水滅火器',3:'住宅用滅火器',99:'未選擇滅火器'},
-  'zh-CN': {0:'干粉灭火器',1:'CO₂灭火器',2:'水灭火器',3:'住宅用灭火器',99:'未选择灭火器'},
-  'en':    {0:'Dry Powder Extinguisher',1:'CO₂ Extinguisher',2:'Water Extinguisher',3:'Residential Extinguisher',99:'No Extinguisher Selected'}
-};
-
-// Maps the exact zh-TW strings analyze_details.php can return for special_error.text
-// to a translation key, so they render correctly in every language.
-const SPECIAL_ERROR_KEYS = {
-  '無':         'none',
-  '先打上方油盤': 'sp_upperPan',
-  '發生回火':    'sp_backfire',
-  '問答題選錯':  'sp_wrongQuiz',
-  '先打錯誤火源': 'sp_wrongSource',
-  '特殊錯誤':    'sp_generic'
-};
-function translateSpecialError(rawText) {
-  if (rawText == null) return null;
-  if (rawText === '__unknown_error__') return t('sp_generic');
-  const key = SPECIAL_ERROR_KEYS[rawText];
-  if (key === 'none') return null;
-  if (key) return t(key);
-  return rawText; // unrecognized message from the API — shown as-is, untranslated
-}
-
-function t(key, vars) {
-  const dict = STRINGS[key];
-  let str = (dict && (dict[currentLang] || dict['zh-TW'])) || key;
-  if (vars) {
-    Object.keys(vars).forEach(k => { str = str.replace('{' + k + '}', vars[k]); });
-  }
-  return str;
-}
-function sceneLabel(id) { return (SCENE_NAMES[currentLang] || SCENE_NAMES['zh-TW'])[id] ?? `Scene ${id}`; }
-function feLabel(id)    { return (FE_NAMES[currentLang] || FE_NAMES['zh-TW'])[id] ?? `FE ${id}`; }
-function ratingText(key) {
-  const map = { gold:'ratingGold', silver:'ratingSilver', bronze:'ratingBronze', lucky70:'ratingLucky70', lucky60:'ratingLucky60', fail:'ratingFail' };
-  return t(map[key] || 'ratingFail');
-}
-
-function applyStaticTranslations() {
-  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
-  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
-  document.getElementById('lang-disclaimer').textContent = t('langDisclaimer');
-  const btn = document.getElementById('btn-query');
-  if (btn && !btn.disabled) btn.textContent = t('btnQuery');
-  updateMetaCountChip();
-  updateSceneSummary();
-}
-function updateMetaCountChip() {
-  const tpl = t('metaCountLabel');
-  const parts = tpl.split('{count}');
-  const chip = document.getElementById('meta-count-chip');
-  const currentCount = document.getElementById('meta-count') ? document.getElementById('meta-count').textContent : '0';
-  chip.innerHTML = parts[0] + '<span id="meta-count">' + currentCount + '</span>' + (parts[1] || '');
-}
-
-function setLanguage(lang) {
-  currentLang = lang;
-  document.getElementById('lang-select').value = lang;
-  applyStaticTranslations();
-  if (lastData) {
-    // Re-render dynamic, language-dependent content (scene chips, table rows)
-    renderTable(false);
-  }
-}
 
 const today = new Date().toISOString().slice(0,10);
 document.getElementById('input-date').value      = today;
@@ -553,7 +376,6 @@ document.getElementById('input-date-to').value   = today;
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && document.getElementById('page-search').classList.contains('active')) doQuery();
 });
-setLanguage('zh-TW');
 
 function log(msg, type = '') {
   const box = document.getElementById('progress-log');
@@ -610,28 +432,28 @@ async function doQuery() {
   let dateFrom, dateTo, dateLabel;
   if (dateMode === 'single') {
     const date = document.getElementById('input-date').value;
-    if (!date) { showError(t('errNoDate')); return; }
+    if (!date) { showError('請選擇日期'); return; }
     dateFrom = dateTo = date;
     dateLabel = date;
   } else {
     dateFrom = document.getElementById('input-date-from').value;
     dateTo   = document.getElementById('input-date-to').value;
-    if (!dateFrom || !dateTo) { showError(t('errNoDateRange')); return; }
-    if (dateFrom > dateTo)    { showError(t('errDateOrder')); return; }
+    if (!dateFrom || !dateTo) { showError('請選擇起訖日期'); return; }
+    if (dateFrom > dateTo)    { showError('起始日期不可晚於結束日期'); return; }
     dateLabel = dateFrom === dateTo ? dateFrom : `${dateFrom} ～ ${dateTo}`;
   }
 
   document.getElementById('error-msg').classList.remove('show');
   clearLog();
 
-  if (!serial) { showError(t('errNoEmailOrCode')); return; }
+  if (!serial) { showError('請輸入學員代碼或 Email'); return; }
 
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span>' + t('btnQueryLoading');
+  btn.innerHTML = '<span class="spinner"></span>查詢中…';
 
   try {
     // Step 1: License → objectId
-    log(t('logSearchingStudent'), 'spin');
+    log('🔍 查詢學員資料…', 'spin');
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(serial);
     const licUrl  = isEmail
       ? `${BASE}/api/load_license.php?email=${encodeURIComponent(serial)}`
@@ -640,22 +462,25 @@ async function doQuery() {
     const licJson = await licRes.json();
 
     if (!licJson.success || !licJson.data) {
-      showError(isEmail ? t('errNoEmailFound') : t('errNoCodeFound'));
+      showError(isEmail ? '找不到該 Email，請確認後重試' : '找不到該學員代碼，請確認後重試');
       return;
     }
     const licData  = Array.isArray(licJson.data) ? licJson.data[0] : licJson.data;
-    if (!licData) { showError(isEmail ? t('errNoEmailFound') : t('errNoCodeFound')); return; }
+    if (!licData) { showError(isEmail ? '找不到該 Email，請確認後重試' : '找不到該學員代碼，請確認後重試'); return; }
+    if (isEmail && Array.isArray(licJson.data) && licJson.data.length > 1) {
+      log(`⚠ 此 Email 對應到 ${licJson.data.length} 個序號，系統僅會查詢其中一個，若結果有誤請改用序號查詢`, 'warn');
+    }
     const objectId = licData.objectId;
-    if (!objectId) { showError(t('errNoUserData')); return; }
-    log(t('logFoundStudent'), 'ok');
+    if (!objectId) { showError('無法取得學員資料'); return; }
+    log(`✔ 找到學員`, 'ok');
 
     // Step 2: VR Records
-    log(t('logLoadingRecords'), 'spin');
+    log('📋 載入訓練紀錄…', 'spin');
     const recRes  = await fetch(`${BASE}/api/load_vr_record.php?user=${encodeURIComponent(objectId)}`);
     const recJson = await recRes.json();
 
     if (!recJson.success || !recJson.data?.length) {
-      showError(t('errNoRecords'));
+      showError('該學員查無任何訓練紀錄');
       return;
     }
 
@@ -665,13 +490,15 @@ async function doQuery() {
       return recDate >= dateFrom && recDate <= dateTo;
     });
     if (!filtered.length) {
-      showError(t('errNoRecordsForDate', { date: dateLabel, count: recJson.data.length }));
+      showError(`在 ${dateLabel} 查無訓練紀錄（共有 ${recJson.data.length} 筆其他日期紀錄）`);
       return;
     }
-    log(t('logFoundRecords', { count: filtered.length }), 'ok');
+    log(`✔ 找到 ${filtered.length} 筆紀錄，開始分析…`, 'ok');
 
     // Step 4: analyze_details per record
     const results = [];
+    const feMap    = { 0:'乾粉滅火器', 1:'CO₂滅火器', 2:'強化液滅火器', 3:'住宅用滅火器', 99:'未選擇滅火器' };
+    const sceneMap = { 0:'單層油盤', 1:'雙層油盤', 2:'障礙物油盤1', 3:'障礙物油盤2', 4:'水泥牆油盤', 5:'電器火災', 6:'電線火災', 7:'油鍋火災', 8:'瓦斯管線火災', 9:'紙箱火災', 10:'機車火災', 11:'加熱設備火災', 12:'B類油桶火災', 13:'馬達接風管火災', 14:'機台內部火災' };
 
     for (let i = 0; i < filtered.length; i++) {
       const rec = filtered[i];
@@ -682,14 +509,15 @@ async function doQuery() {
 
       // 無 press_data：記為失敗，時間用 fake_time
       if (!dataItems.length) {
-        log(t('logNoPressData', { n: i+1 }), 'warn');
+        log(`⚠ 第 ${i+1} 筆無 press_data，記為失敗`, 'warn');
         results.push({
-          date:            (rec.fake_time || rec.created_at || dateFrom).slice(0,16).replace('T',' '),
+          date:            (rec.fake_time || rec.created_at || date).slice(0,16).replace('T',' '),
           player_id:       rec.player_id || '',
-          sceneId:         sceneId,
-          feId:            null,
+          scene:           sceneMap[sceneId] ?? `場景 ${sceneId}`,
+          difficulty:      null,
           sub_index:       null,
           count:           0,
+          select_fe:       '—',
           trial_in_20s:    null,
           trial_outside:   null,
           trial_distance:  null,
@@ -698,15 +526,15 @@ async function doQuery() {
           no_oil_splash:   null,
           no_intermittent: null,
           is_success:      false,
-          kill_time:       null,
-          sp_wrong:        null,
-          other_details:   'logNoOpData',
-          ratingKey:       'fail',
+          kill_time:       '—',
+          sp_wrong:        '—',
+          other_details:   '無操作資料',
+          rating:          '失敗',
         });
         continue;
       }
 
-      log(t('logProcessingRecord', { i: i+1, total: filtered.length, count: dataItems.length }), 'spin');
+      log(`📋 處理第 ${i + 1} / ${filtered.length} 筆紀錄（共 ${dataItems.length} 次操作）…`, 'spin');
 
       // 每筆 record 內的操作次數倒序排列（最後一次在最上面）
       const reversedItems = [...dataItems].reverse();
@@ -716,7 +544,7 @@ async function doQuery() {
         const feId      = parseInt(gameData.FE_id ?? 0);
         const timeLimit = parseFloat(gameData.FE_limit ?? 60);
 
-        log(t('logAnalyzingOp', { i: i+1, j: dataItems.length - j, total: dataItems.length }), 'spin');
+        log(`⚙ 分析第 ${i + 1} 筆 / 操作 ${dataItems.length - j} / ${dataItems.length}…`, 'spin');
 
         let d = {};
         try {
@@ -727,7 +555,7 @@ async function doQuery() {
           });
           const aJson = await aRes.json();
           d = aJson?.data ?? {};
-        } catch(e) { log(t('logAnalyzeFailed', { i: i+1, j: j+1 }), 'warn'); }
+        } catch(e) { log(`⚠ 第 ${i+1} 筆 / 操作 ${j+1} 分析請求失敗`, 'warn'); }
 
         const isSuccess = parseInt(gameData.is_success ?? 0);
         const isSpWrong = parseInt(gameData.is_sp_wrong ?? 0);
@@ -736,7 +564,7 @@ async function doQuery() {
 
         let ratingResult;
         if (!isSuccess) {
-          ratingResult = { key: 'fail', score: 0 };
+          ratingResult = { rating: '失敗', medal: 'fail', score: 0 };
         } else {
           ratingResult = analyzeGame(sceneId, feId, gameTimer, timeLimit, rawPressData, rawPressData.length, isSuccess, parseInt(gameData.is_outfire ?? 0), isSpWrong);
         }
@@ -749,10 +577,11 @@ async function doQuery() {
           // ── 優先用 gameData.now_time，沒有才用 fake_time ──
           date:            getDisplayTime(gameData, rec),
           player_id:       rec.player_id || '',
-          sceneId:         sceneId,
-          feId:            feId,
+          scene:           sceneMap[sceneId] ?? `場景 ${sceneId}`,
+          difficulty:      gameData.difficulty != null ? parseInt(gameData.difficulty) : 0,
           sub_index:       dataItems.length > 1 ? (dataItems.length - j) : null,
           count:           gameData.press_count ?? 0,
+          select_fe:       feMap[feId] ?? `滅火器${feId}`,
           trial_in_20s:    d.check_start_time?.pass,
           trial_outside:   hideFive ? 'N/A' : d.check_first_distance?.pass,
           trial_distance:  hideFive ? 'N/A' : (d.check_first_distance?.value ?? null),
@@ -762,15 +591,15 @@ async function doQuery() {
           no_intermittent: d.check_press_count?.pass,
           is_success:      d.check_success?.pass ?? (isSuccess === 1),
           kill_time:       d.kill_time || (parseFloat(gameData.kill_fire_time ?? 0).toFixed(2) + 's'),
-          sp_wrong:        d.special_error?.text ?? (isSpWrong ? '__unknown_error__' : null),
-          other_details:   null,
-          ratingKey:       ratingResult.key,
+          sp_wrong:        d.special_error?.text || (isSpWrong ? '有' : '無'),
+          other_details:   '—',
+          rating:          ratingResult.rating,
         });
       }
     }
 
-    if (!results.length) { showError(t('errAnalysisEmpty')); return; }
-    log(t('logDone', { count: results.length }), 'ok');
+    if (!results.length) { showError('分析後無有效資料'); return; }
+    log(`✔ 完成！共 ${results.length} 筆`, 'ok');
     const displayName = licData.user_name?.trim() || licData.email?.trim() || serial;
     lastData = { serial_code: serial, display_name: displayName, date: dateLabel, records: results };
 
@@ -778,52 +607,93 @@ async function doQuery() {
 
   } catch(e) {
     console.error(e);
-    showError(t('errGeneral', { msg: e.message }));
+    showError('發生錯誤：' + e.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = t('btnQuery');
+    btn.innerHTML = '查詢訓練紀錄';
   }
 }
 
-// ── Scene filter state (keyed by numeric sceneId so it survives language switches) ──
+// ── 下載更新檔：驗證 Email 是否在後台，通過後給出下載頁連結 ──────────────────
+async function doDownload() {
+  const email = document.getElementById('input-serial').value.trim();
+  const btn   = document.getElementById('btn-download');
+  document.getElementById('error-msg').classList.remove('show');
+  clearLog();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showError('請輸入已登錄的 Email 後再下載更新檔');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>驗證中…';
+  try {
+    const res  = await fetch(`${BASE}/api/check_download.php?email=${encodeURIComponent(email)}`);
+    const json = await res.json();
+    if (!json.success || !json.data?.download_url) {
+      showError(json.message || '此 Email 無下載權限，請確認後重試');
+      return;
+    }
+    const box = document.getElementById('progress-log');
+    box.innerHTML = '';
+    box.classList.add('show');
+    const a = document.createElement('a');
+    a.href      = json.data.download_url;
+    a.target    = '_blank';
+    a.rel       = 'noopener';
+    a.className = 'dl-link';
+    a.textContent = '✔ 驗證成功，點此前往下載頁';
+    box.appendChild(a);
+  } catch (e) {
+    showError('無法連線至伺服器：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ 下載更新檔（請輸入已登錄的 Email）';
+  }
+}
+
+// ── Scene filter state ────────────────────────────────────────────────────────
+const SCENE_LIST = ['單層油盤','雙層油盤','障礙物油盤1','障礙物油盤2','水泥牆油盤','電器火災','電線火災','油鍋火災','瓦斯管線火災','紙箱火災','機車火災','加熱設備火災','B類油桶火災','馬達接風管火災','機台內部火災'];
+let activeScenes = new Set(SCENE_LIST); // all on by default
+
 function initSceneFilter() {
   // Reset to all on
-  const presentSceneIds = [...new Set(lastData.records.map(r => r.sceneId))].sort((a,b) => a-b);
-  activeScenes = new Set(presentSceneIds);
+  activeScenes = new Set(SCENE_LIST);
   // Expand panel
   document.getElementById('scene-filter').classList.remove('collapsed');
+  // Build chips (only scenes present in data)
+  const presentScenes = [...new Set(lastData.records.map(r => r.scene))];
   const body = document.getElementById('scene-filter-body');
+  // Remove old chips (keep first 3 elements: 全選, 全不選, divider)
+  const fixed = body.querySelectorAll('.scene-batch-btn, .scene-chip-divider');
   [...body.children].forEach(el => {
     if (!el.classList.contains('scene-batch-btn') && !el.classList.contains('scene-chip-divider'))
       el.remove();
   });
-  presentSceneIds.forEach(id => {
+  // Add chips in SCENE_LIST order, only if present in data
+  SCENE_LIST.forEach(name => {
+    if (!presentScenes.includes(name)) return;
     const btn = document.createElement('button');
     btn.className = 'scene-chip on';
-    btn.textContent = sceneLabel(id);
-    btn.dataset.sceneId = id;
-    btn.onclick = () => toggleScene(id, btn);
+    btn.textContent = name;
+    btn.dataset.scene = name;
+    btn.onclick = () => toggleScene(name, btn);
     body.appendChild(btn);
   });
   updateSceneSummary();
-}
-
-function refreshSceneChipLabels() {
-  document.querySelectorAll('.scene-chip').forEach(chip => {
-    chip.textContent = sceneLabel(parseInt(chip.dataset.sceneId));
-  });
 }
 
 function toggleSceneFilter() {
   document.getElementById('scene-filter').classList.toggle('collapsed');
 }
 
-function toggleScene(id, btn) {
-  if (activeScenes.has(id)) {
-    activeScenes.delete(id);
+function toggleScene(name, btn) {
+  if (activeScenes.has(name)) {
+    activeScenes.delete(name);
     btn.classList.remove('on');
   } else {
-    activeScenes.add(id);
+    activeScenes.add(name);
     btn.classList.add('on');
   }
   updateSceneSummary();
@@ -833,28 +703,29 @@ function toggleScene(id, btn) {
 function setAllScenes(on) {
   const chips = document.querySelectorAll('.scene-chip');
   chips.forEach(chip => {
-    const id = parseInt(chip.dataset.sceneId);
-    if (on) { activeScenes.add(id); chip.classList.add('on'); }
-    else    { activeScenes.delete(id); chip.classList.remove('on'); }
+    const name = chip.dataset.scene;
+    if (on) { activeScenes.add(name); chip.classList.add('on'); }
+    else    { activeScenes.delete(name); chip.classList.remove('on'); }
   });
   updateSceneSummary();
   applySceneFilter();
 }
 
 function updateSceneSummary() {
-  const chips   = document.querySelectorAll('.scene-chip');
-  const total   = chips.length;
+  const total   = document.querySelectorAll('.scene-chip').length;
   const active  = activeScenes.size;
   const summary = document.getElementById('scene-filter-summary');
-  summary.textContent = (total === 0 || active === total) ? t('sceneFilterAll') : t('sceneFilterPart', { active, total });
+  summary.textContent = active === total ? '全部顯示' : `顯示 ${active} / ${total} 個場景`;
 }
 
 function applySceneFilter() {
   const rows = document.querySelectorAll('#result-body tr');
   let visible = 0;
   rows.forEach(tr => {
-    const id = parseInt(tr.dataset.sceneId);
-    const show = activeScenes.has(id);
+    const sceneTd = tr.querySelector('td:nth-child(4)');
+    if (!sceneTd) return;
+    const scene = sceneTd.textContent.trim();
+    const show  = activeScenes.has(scene);
     tr.style.display = show ? '' : 'none';
     if (show) visible++;
   });
@@ -873,7 +744,6 @@ function toggleTimeSort() {
 function renderTable(resetFilter = true) {
   document.getElementById('meta-serial').textContent = lastData.display_name;
   document.getElementById('meta-date').textContent   = lastData.date;
-  updateMetaCountChip();
 
   // Sort records by date string
   const sorted = [...lastData.records].sort((a, b) => {
@@ -886,14 +756,14 @@ function renderTable(resetFilter = true) {
   tbody.innerHTML = '';
   sorted.forEach((r, i) => {
     const tr = document.createElement('tr');
-    tr.dataset.sceneId = r.sceneId;
     tr.innerHTML = `
       <td style="color:var(--muted);font-size:.75rem">${i+1}</td>
       <td style="font-family:'Rajdhani',sans-serif;font-size:.8rem;color:var(--text)">${esc(r.date)}</td>
       <td style="font-family:'Rajdhani',sans-serif;font-weight:600;color:var(--accent)">${esc(r.player_id)}</td>
-      <td>${esc(sceneLabel(r.sceneId))}</td>
-      <td style="font-family:'Rajdhani',sans-serif">${t('subIndexLabel', { n: r.sub_index != null ? r.sub_index : 1 })}</td>
-      <td>${r.feId == null ? dashSpan() : esc(feLabel(r.feId))}</td>
+      <td>${esc(r.scene)}</td>
+      <td>${difficultyCell(r.difficulty)}</td>
+      <td style="font-family:'Rajdhani',sans-serif">第 ${r.sub_index != null ? r.sub_index : 1} 次</td>
+      <td>${esc(r.select_fe)}</td>
       <td>${boolCell(r.trial_in_20s)}</td>
       <td>${boolCell(r.trial_outside)}</td>
       <td>${distCell(r.trial_distance)}</td>
@@ -902,10 +772,10 @@ function renderTable(resetFilter = true) {
       <td>${boolCell(r.no_oil_splash)}</td>
       <td>${boolCell(r.no_intermittent)}</td>
       <td>${boolCell(r.is_success)}</td>
-      <td style="font-family:'Rajdhani',sans-serif">${r.kill_time ? esc(r.kill_time) : dashSpan()}</td>
+      <td style="font-family:'Rajdhani',sans-serif">${esc(r.kill_time)}</td>
       <td>${spCell(r.sp_wrong)}</td>
-      <td style="max-width:180px;white-space:normal;text-align:left;font-size:.78rem">${r.other_details ? esc(t(r.other_details)) : dashSpan()}</td>
-      <td>${ratingCell(r.ratingKey)}</td>
+      <td style="max-width:180px;white-space:normal;text-align:left;font-size:.78rem">${esc(r.other_details)}</td>
+      <td>${ratingCell(r.rating)}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -916,75 +786,73 @@ function renderTable(resetFilter = true) {
     document.getElementById('sort-arrow').textContent = '↑';
     initSceneFilter();
   } else {
-    refreshSceneChipLabels();
     applySceneFilter();
   }
 }
 
-function dashSpan() { return `<span style="color:var(--muted)">${t('dash')}</span>`; }
 function esc(v) {
   if (v === null || v === undefined || v === '' || v === '—')
-    return dashSpan();
+    return '<span style="color:var(--muted)">—</span>';
   return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 function boolCell(v) {
-  if (v === 'N/A' || v === null || v === undefined) return dashSpan();
-  if (v === true  || v === 1) return `<span class="badge badge-pass">${t('badgePass')}</span>`;
-  if (v === false || v === 0) return `<span class="badge badge-fail">${t('badgeFail')}</span>`;
+  if (v === 'N/A' || v === null || v === undefined) return '<span style="color:var(--muted)">—</span>';
+  if (v === true  || v === 1) return '<span class="badge badge-pass">✔ 通過</span>';
+  if (v === false || v === 0) return '<span class="badge badge-fail">✘ 不通過</span>';
   return `<span class="badge badge-neutral">${esc(v)}</span>`;
 }
 function boolStr(v) {
-  if (v === 'N/A' || v === null || v === undefined) return t('dash');
-  if (v === true  || v === 1) return t('boolPass');
-  if (v === false || v === 0) return t('boolFail');
+  if (v === 'N/A' || v === null || v === undefined) return '—';
+  if (v === true  || v === 1) return '通過';
+  if (v === false || v === 0) return '不通過';
   return v ?? '';
 }
+function difficultyCell(v) {
+  if (v === null || v === undefined) return '<span style="color:var(--muted)">—</span>';
+  const n = parseInt(v);
+  if (n === 1) return '<span class="badge badge-fail">困難</span>';
+  return '<span class="badge badge-neutral">普通</span>';
+}
 function distCell(v) {
-  if (v === 'N/A' || v === null || v === undefined || v === '') return dashSpan();
+  if (v === 'N/A' || v === null || v === undefined || v === '') return '<span style="color:var(--muted)">—</span>';
   const n = parseFloat(v);
   return isNaN(n) ? esc(v) : `<span style="font-family:'Rajdhani',sans-serif">${n.toFixed(2)} m</span>`;
 }
-function spCell(rawText) {
-  const translated = translateSpecialError(rawText);
-  if (translated === null) return `<span class="badge badge-neutral">${t('badgeNone')}</span>`;
-  return `<span class="badge badge-fail">${esc(translated)}</span>`;
+function spCell(v) {
+  if (!v || v === '無' || v === '—') return '<span class="badge badge-neutral">無</span>';
+  return `<span class="badge badge-fail">${esc(v)}</span>`;
 }
-function ratingCell(key) {
-  const text = ratingText(key);
-  if (key === 'gold')   return `<span style="color:#fbbf24;font-weight:700">${text}</span>`;
-  if (key === 'silver') return `<span style="color:#94a3b8;font-weight:700">${text}</span>`;
-  if (key === 'bronze') return `<span style="color:#cd7f32;font-weight:700">${text}</span>`;
-  if (key === 'fail')   return `<span class="badge badge-fail">${text}</span>`;
-  if (key === 'lucky70')return `<span class="badge" style="background:rgba(245,158,11,.15);color:var(--warn)">${text}</span>`;
-  if (key === 'lucky60')return `<span class="badge" style="background:rgba(100,116,139,.15);color:var(--muted)">${text}</span>`;
-  return `<span class="badge badge-pass">${text}</span>`;
+function ratingCell(v) {
+  if (!v) return '<span style="color:var(--muted)">—</span>';
+  if (v.includes('金'))     return `<span style="color:#fbbf24;font-weight:700">${v}</span>`;
+  if (v.includes('銀'))     return `<span style="color:#94a3b8;font-weight:700">${v}</span>`;
+  if (v.includes('銅'))     return `<span style="color:#cd7f32;font-weight:700">${v}</span>`;
+  if (v.includes('失敗'))   return `<span class="badge badge-fail">${v}</span>`;
+  if (v.includes('70分'))   return `<span class="badge" style="background:rgba(245,158,11,.15);color:var(--warn)">${v}</span>`;
+  if (v.includes('60分'))   return `<span class="badge" style="background:rgba(100,116,139,.15);color:var(--muted)">${v}</span>`;
+  return `<span class="badge badge-pass">${v}</span>`;
 }
 
 function exportCSV() {
   if (!lastData) return;
-  const headers = ['#', t('thTime'), t('thStudentCode'), t('thScene'), t('thOpCount'), t('thSelectFE'),
-    t('thTrial20s'), t('thTrialOutside'), t('thTrialDistance') + '(m)', t('thFireMaxRange'), t('thFireDistance') + '(m)',
-    t('thNoOilSplash'), t('thNoIntermittent'), t('thSuccess'), t('thCompleteTime'), t('thSpWrong'), t('thOtherDetails'), t('thRating')];
+  const headers = ['#','時間','學員代碼','場景','難易度','操作次數','選擇滅火器',
+    '20秒內試噴','有效射程外試噴','試噴距離(m)','最大射程開始滅火','開始滅火距離(m)',
+    '油不濺出(全程)','噴射無斷續','滅火成功','完成時間','特殊失誤','其他操作細項','綜合評定'];
   // Only export records whose scene is currently active, sorted by time ascending
   const filtered = lastData.records
-    .filter(r => activeScenes.has(r.sceneId))
+    .filter(r => activeScenes.has(r.scene))
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  const rows = filtered.map((r, i) => {
-    const spDisplay = translateSpecialError(r.sp_wrong) ?? t('badgeNone');
-    return [
-      i+1, r.date, r.player_id, sceneLabel(r.sceneId),
-      t('subIndexLabel', { n: r.sub_index != null ? r.sub_index : 1 }),
-      r.feId == null ? t('dash') : feLabel(r.feId),
-      boolStr(r.trial_in_20s), boolStr(r.trial_outside), r.trial_distance,
-      boolStr(r.fire_max_range), r.fire_distance, boolStr(r.no_oil_splash), boolStr(r.no_intermittent),
-      boolStr(r.is_success), r.kill_time || t('dash'), spDisplay, r.other_details ? t(r.other_details) : t('dash'),
-      ratingText(r.ratingKey).replace(/🥇\s*/,'').replace(/🥈\s*/,'').replace(/🥉\s*/,'')
-    ];
-  }).map(row => row.map(v => `"${String(v??'').replace(/"/g,'""')}"`).join(','));
+  const rows = filtered.map((r, i) => [
+    i+1, r.date, r.player_id, r.scene, (r.difficulty === 1 ? '困難' : r.difficulty === 0 ? '普通' : '—'), '第'+(r.sub_index != null ? r.sub_index : 1)+'次', r.select_fe,
+    boolStr(r.trial_in_20s), boolStr(r.trial_outside), r.trial_distance,
+    boolStr(r.fire_max_range), r.fire_distance, boolStr(r.no_oil_splash), boolStr(r.no_intermittent),
+    boolStr(r.is_success), r.kill_time, r.sp_wrong, r.other_details,
+    r.rating.replace(/🥇\s*/,'').replace(/🥈\s*/,'').replace(/🥉\s*/,'')
+  ].map(v => `"${String(v??'').replace(/"/g,'""')}"`).join(','));
   const csv = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `${t('csvFilePrefix')}_${lastData.display_name}_${lastData.date}.csv`;
+  a.download = `VR訓練_${lastData.display_name}_${lastData.date}.csv`;
   a.click();
 }
 
@@ -1009,7 +877,7 @@ function analyzeScenes0to4(id, FireExtin_id, game_timer, pressData, pressCount, 
   }
   if (count >= 6 && !sp_wrong) return getPerfectRating(id, FireExtin_id, game_timer);
   if (sp_wrong) count--; else count++;
-  return { key: count >= 5 ? 'lucky70' : 'lucky60', score: count >= 5 ? 70 : 60 };
+  return { rating: count >= 5 ? '70分的僥倖成功' : '60分的僥倖成功', medal: 'none', score: count >= 5 ? 70 : 60 };
 }
 function analyzeScenes5to8(id, FireExtin_id, game_timer, pressData, pressCount, isSuccess, sp_wrong) {
   let count = 0;
@@ -1020,7 +888,7 @@ function analyzeScenes5to8(id, FireExtin_id, game_timer, pressData, pressCount, 
   }
   if (count >= 3 && !sp_wrong) return getPerfectRatingScenes5to8(id, FireExtin_id, game_timer);
   if (sp_wrong) count--; else count++;
-  return { key: count >= 2 ? 'lucky70' : 'lucky60', score: count >= 2 ? 70 : 60 };
+  return { rating: count >= 2 ? '70分的僥倖成功' : '60分的僥倖成功', medal: 'none', score: count >= 2 ? 70 : 60 };
 }
 function analyzeScenes9Plus(id, FireExtin_id, game_timer, TimeLimit, pressData, pressCount, isSuccess, sp_wrong) {
   let count = 0;
@@ -1037,7 +905,7 @@ function analyzeScenes9Plus(id, FireExtin_id, game_timer, TimeLimit, pressData, 
   if (count >= 5 && !sp_wrong) return getPerfectRatingScenes9Plus(id, FireExtin_id, game_timer);
   if (TimeLimit > 0) count++; else count--;
   if (sp_wrong) count--; else count++;
-  return { key: count > 5 ? 'lucky70' : 'lucky60', score: count > 5 ? 70 : 60 };
+  return { rating: count > 5 ? '70分的僥倖成功' : '60分的僥倖成功', medal: 'none', score: count > 5 ? 70 : 60 };
 }
 function getPerfectRating(id, FireExtin_id, game_timer) {
   const t = {
@@ -1048,9 +916,9 @@ function getPerfectRating(id, FireExtin_id, game_timer) {
     4:{0:[12,13],1:[14,15],2:[11,12],3:[11,12]}
   };
   const th = (t[id]??{})[FireExtin_id]??[999,999];
-  if (game_timer < th[0])                        return { key:'gold',   score:100 };
-  if (game_timer >= th[0] && game_timer < th[1]) return { key:'silver', score:90  };
-  return                                                { key:'bronze', score:80  };
+  if (game_timer < th[0])                        return { rating:'🥇 金牌高手 成功', medal:'gold',   score:100 };
+  if (game_timer >= th[0] && game_timer < th[1]) return { rating:'🥈 銀牌高手 成功', medal:'silver', score:90  };
+  return                                                { rating:'🥉 銅牌高手 成功', medal:'bronze', score:80  };
 }
 function getPerfectRatingScenes5to8(id, FireExtin_id, game_timer) {
   const t = {
@@ -1060,9 +928,9 @@ function getPerfectRatingScenes5to8(id, FireExtin_id, game_timer) {
     8:{0:[10,11],1:[10,11],2:[8,9],  3:[8,9]}
   };
   const th = (t[id]??{})[FireExtin_id]??[999,999];
-  if (game_timer < th[0])                        return { key:'gold',   score:100 };
-  if (game_timer >= th[0] && game_timer < th[1]) return { key:'silver', score:90  };
-  return                                                { key:'bronze', score:80  };
+  if (game_timer < th[0])                        return { rating:'🥇 金牌高手 成功', medal:'gold',   score:100 };
+  if (game_timer >= th[0] && game_timer < th[1]) return { rating:'🥈 銀牌高手 成功', medal:'silver', score:90  };
+  return                                                { rating:'🥉 銅牌高手 成功', medal:'bronze', score:80  };
 }
 function getPerfectRatingScenes9Plus(id, FireExtin_id, game_timer) {
   const t = {
@@ -1074,9 +942,9 @@ function getPerfectRatingScenes9Plus(id, FireExtin_id, game_timer) {
     14:{0:[14,15],1:[15,16], 2:[15,16],3:[15,16]}
   };
   const th = (t[id]??{})[FireExtin_id]??[999,999];
-  if (game_timer < th[0])                        return { key:'gold',   score:100 };
-  if (game_timer >= th[0] && game_timer < th[1]) return { key:'silver', score:90  };
-  return                                                { key:'bronze', score:80  };
+  if (game_timer < th[0])                        return { rating:'🥇 金牌高手 成功', medal:'gold',   score:100 };
+  if (game_timer >= th[0] && game_timer < th[1]) return { rating:'🥈 銀牌高手 成功', medal:'silver', score:90  };
+  return                                                { rating:'🥉 銅牌高手 成功', medal:'bronze', score:80  };
 }
 </script>
 </body>

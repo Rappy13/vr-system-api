@@ -107,6 +107,20 @@
   .btn-query:hover { opacity: .9; }
   .btn-query:active { transform: scale(.98); }
   .btn-query:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-download {
+    width: 100%; padding: .7rem; margin-top: .7rem;
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 8px; cursor: pointer;
+    font-family: 'Rajdhani', sans-serif; font-size: 1rem; letter-spacing: 1px;
+    transition: background .2s;
+  }
+  .btn-download:hover { background: rgba(0,212,255,.1); }
+  .btn-download:disabled { opacity: .5; cursor: not-allowed; }
+  .dl-link {
+    display: block; text-align: center; color: var(--success);
+    font-weight: 600; text-decoration: none; padding: .4rem;
+  }
+  .dl-link:hover { text-decoration: underline; }
   .error-msg {
     background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
     color: #fca5a5; border-radius: 8px; padding: .7rem 1rem;
@@ -268,6 +282,7 @@
       </div>
     </div>
     <button id="btn-query" class="btn-query" onclick="doQuery()">查詢訓練紀錄</button>
+    <button id="btn-download" class="btn-download" onclick="doDownload()">⬇ 下載更新檔（請輸入已登錄的 Email）</button>
     <a href="https://rappy13.github.io/vr-system-api/public/record_manual.html" target="_blank"
        style="display:block;text-align:center;margin-top:.85rem;font-size:.8rem;color:var(--muted);text-decoration:none;transition:color .2s"
        onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--muted)'">
@@ -596,6 +611,45 @@ async function doQuery() {
   } finally {
     btn.disabled = false;
     btn.innerHTML = '查詢訓練紀錄';
+  }
+}
+
+// ── 下載更新檔：驗證 Email 是否在後台，通過後給出下載頁連結 ──────────────────
+async function doDownload() {
+  const email = document.getElementById('input-serial').value.trim();
+  const btn   = document.getElementById('btn-download');
+  document.getElementById('error-msg').classList.remove('show');
+  clearLog();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showError('請輸入已登錄的 Email 後再下載更新檔');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>驗證中…';
+  try {
+    const res  = await fetch(`${BASE}/api/check_download.php?email=${encodeURIComponent(email)}`);
+    const json = await res.json();
+    if (!json.success || !json.data?.download_url) {
+      showError(json.message || '此 Email 無下載權限，請確認後重試');
+      return;
+    }
+    const box = document.getElementById('progress-log');
+    box.innerHTML = '';
+    box.classList.add('show');
+    const a = document.createElement('a');
+    a.href      = json.data.download_url;
+    a.target    = '_blank';
+    a.rel       = 'noopener';
+    a.className = 'dl-link';
+    a.textContent = '✔ 驗證成功，點此前往下載頁';
+    box.appendChild(a);
+  } catch (e) {
+    showError('無法連線至伺服器：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ 下載更新檔（請輸入已登錄的 Email）';
   }
 }
 

@@ -282,7 +282,7 @@
       </div>
     </div>
     <button id="btn-query" class="btn-query" onclick="doQuery()">查詢訓練紀錄</button>
-    <button id="btn-download" class="btn-download" onclick="doDownload()">⬇ 下載更新檔（請輸入已登錄的 Email）</button>
+    <button id="btn-download" class="btn-download" onclick="doDownload()">最新apk軟體下載區</button>
     <a href="https://rappy13.github.io/vr-system-api/public/record_manual.html" target="_blank"
        style="display:block;text-align:center;margin-top:.85rem;font-size:.8rem;color:var(--muted);text-decoration:none;transition:color .2s"
        onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--muted)'">
@@ -649,7 +649,7 @@ async function doDownload() {
     showError('無法連線至伺服器：' + e.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = '⬇ 下載更新檔（請輸入已登錄的 Email）';
+    btn.textContent = '最新apk軟體下載區';
   }
 }
 

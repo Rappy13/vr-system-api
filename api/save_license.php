@@ -137,6 +137,9 @@ try {
         }
 
         // ── 次數檢查與扣除（新增）──────────────────────────────
+        if ($infinity && !getUserAllocInfo($conn, $parent)['can_inf']) {
+            sendResponse(false, '此帳號無權設定無限次數', null, 403);
+        }
         if (!$infinity) {
             $userInfo = getUserAllocInfo($conn, $parent);
             if (!$userInfo['can_inf']) {

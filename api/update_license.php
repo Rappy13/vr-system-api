@@ -3,15 +3,17 @@
 
 require_once 'config.php';
 
-// ── Token → objectId ──────────────────────────────────────────
-function getCallerObjectId(PDO $conn): ?string {
+// ── Token → 登入者（objectId + role）─────────────────────────
+function getCaller(PDO $conn): ?array {
     $headers = getallheaders();
     $auth    = $headers['Authorization'] ?? $headers['authorization'] ?? '';
     if (!preg_match('/Bearer\s+(.+)/i', $auth, $m)) return null;
-    $stmt = $conn->prepare('SELECT objectId FROM `User` WHERE token = ? AND token IS NOT NULL LIMIT 1');
-    $stmt->execute([trim($m[1])]);
+    $token = trim($m[1]);
+    if ($token === '') return null;
+    $stmt = $conn->prepare('SELECT objectId, role FROM `User` WHERE token = ? AND token IS NOT NULL LIMIT 1');
+    $stmt->execute([$token]);
     $row = $stmt->fetch();
-    return $row ? $row['objectId'] : null;
+    return $row ?: null;
 }
 
 // ── 取得 USER 的次數分配設定 ──────────────────────────────────
@@ -64,6 +66,40 @@ try {
     if (!$existingRecord) {
         sendResponse(false, 'License not found', null, 404);
     }
+
+    $caller = getCaller($conn);
+
+    // ── 未登入（App 端）：只准扣次數 ─────────────────────────────
+    // 已上架的 App 開始一局時會送 { objectId, count: 原次數-1 }，沒有 token。
+    // 這裡只允許 count 變少，其他欄位（infinity、active、email…）一律拒絕，
+    // 避免任何人直接送請求就把序號改成無限或加次數。
+    if (!$caller) {
+        $extra = array_diff(array_keys($input), ['objectId', 'serial_code', 'count']);
+        if (!empty($extra) || !array_key_exists('count', $input)) {
+            sendResponse(false, 'Unauthorized', null, 401);
+        }
+        if (!is_numeric($input['count'])) {
+            sendResponse(false, 'Invalid count', null, 400);
+        }
+        $newCount = max(0, (int)$input['count']);
+        $oldCount = (int)$existingRecord['count'];
+        if ($newCount >= $oldCount) {
+            sendResponse(false, 'Count can only be decreased', null, 403);
+        }
+        // count > :new2 讓並發請求也無法把次數寫回去
+        $stmt = $conn->prepare('UPDATE License SET count = :new WHERE objectId = :id AND count > :new2');
+        $stmt->execute([':new' => $newCount, ':id' => $existingRecord['objectId'], ':new2' => $newCount]);
+        sendResponse(true, 'License updated successfully', [
+            'objectId' => $existingRecord['objectId'],
+            'count'    => $newCount,
+        ]);
+    }
+
+    // ── 已登入（管理後台）：經銷商只能改自己建立的序號 ─────────────
+    $isAdmin = ($caller['role'] ?? '') === 'admin';
+    if (!$isAdmin && ($existingRecord['parent'] ?? null) !== $caller['objectId']) {
+        sendResponse(false, '權限不足：只能修改自己建立的授權', null, 403);
+    }
     
     // 準備更新的欄位（只更新提供的欄位）
     $updateFields = [];
@@ -104,13 +140,17 @@ try {
     
     // ── 差額次數處理 ─────────────────────────────────────────
     if (array_key_exists('count', $input) || array_key_exists('infinity', $input)) {
-        $callerId = getCallerObjectId($conn);
+        $callerId = $caller['objectId'];
         if ($callerId) {
             $userInfo = getUserAllocInfo($conn, $callerId);
             if (!$userInfo['can_inf']) {
                 $newInfinity = isset($input['infinity'])
                     ? (int)(bool)$input['infinity']
                     : (int)$existingRecord['infinity'];
+                // 沒有「可分配無限」權限的帳號不能把序號改成無限
+                if ($newInfinity && !(int)$existingRecord['infinity']) {
+                    sendResponse(false, '此帳號無權設定無限次數', null, 403);
+                }
                 $newCount = (!$newInfinity && isset($input['count']))
                     ? max(0, (int)$input['count']) : 0;
                 $oldInfinity = (int)$existingRecord['infinity'];

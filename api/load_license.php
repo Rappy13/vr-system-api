@@ -19,7 +19,15 @@ function getObjectIdFromToken(PDO $conn): ?string {
 }
 
 // ── 型別轉換 helper ───────────────────────────────────────────
+// 未登入時不回傳的欄位（App 與查詢頁都用不到）
+$PUBLIC_HIDDEN_FIELDS = ['tel', 'parent'];
+$IS_LOGGED_IN = false;
+
 function castLicense(array &$r): void {
+    global $PUBLIC_HIDDEN_FIELDS, $IS_LOGGED_IN;
+    if (!$IS_LOGGED_IN) {
+        foreach ($PUBLIC_HIDDEN_FIELDS as $f) unset($r[$f]);
+    }
     $r['active']   = (bool)$r['active'];
     $r['infinity'] = (bool)$r['infinity'];
     $r['count']    = (int)$r['count'];
@@ -28,6 +36,7 @@ function castLicense(array &$r): void {
 
 try {
     $conn = getDBConnection();
+    $IS_LOGGED_IN = getObjectIdFromToken($conn) !== null;
 
     // 支援 GET 和 POST 兩種方式
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {

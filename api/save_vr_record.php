@@ -3,6 +3,7 @@
 
 require_once 'config.php';
 require_once __DIR__ . '/record_auth.php';
+require_once __DIR__ . '/course_lib.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse(false, 'Method not allowed', null, 405);
@@ -73,6 +74,7 @@ try {
             ':user' => $user
         ]);
         
+        courseRecordSaved($conn, $objectId, $player_id, $user, $input['course_entry'] ?? null); // 課程名單（預設關閉）
         sendResponse(true, 'VR Player Record created successfully', ['objectId' => $objectId], 201);
     } else {
         // 更新記錄

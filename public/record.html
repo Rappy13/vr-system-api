@@ -493,6 +493,20 @@ async function doQuery() {
       showError(`在 ${dateLabel} 查無訓練紀錄（共有 ${recJson.data.length} 筆其他日期紀錄）`);
       return;
     }
+    const displayName = licData.user_name?.trim() || licData.email?.trim() || serial;
+    await analyzeRecords(filtered, serial, displayName, dateLabel);
+
+  } catch(e) {
+    console.error(e);
+    showError('發生錯誤：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '查詢訓練紀錄';
+  }
+}
+
+// 分析紀錄並顯示結果頁（日期查詢和課程成績共用）
+async function analyzeRecords(filtered, serial, displayName, dateLabel) {
     log(`✔ 找到 ${filtered.length} 筆紀錄，開始分析…`, 'ok');
 
     // Step 4: analyze_details per record
@@ -511,8 +525,9 @@ async function doQuery() {
       if (!dataItems.length) {
         log(`⚠ 第 ${i+1} 筆無 press_data，記為失敗`, 'warn');
         results.push({
-          date:            (rec.fake_time || rec.created_at || date).slice(0,16).replace('T',' '),
+          date:            (rec.fake_time || rec.created_at || '').slice(0,16).replace('T',' '),
           player_id:       rec.player_id || '',
+          course:          rec.course_name || '',
           scene:           sceneMap[sceneId] ?? `場景 ${sceneId}`,
           difficulty:      null,
           sub_index:       null,
@@ -577,6 +592,7 @@ async function doQuery() {
           // ── 優先用 gameData.now_time，沒有才用 fake_time ──
           date:            getDisplayTime(gameData, rec),
           player_id:       rec.player_id || '',
+          course:          rec.course_name || '',
           scene:           sceneMap[sceneId] ?? `場景 ${sceneId}`,
           difficulty:      gameData.difficulty != null ? parseInt(gameData.difficulty) : 0,
           sub_index:       dataItems.length > 1 ? (dataItems.length - j) : null,
@@ -600,18 +616,9 @@ async function doQuery() {
 
     if (!results.length) { showError('分析後無有效資料'); return; }
     log(`✔ 完成！共 ${results.length} 筆`, 'ok');
-    const displayName = licData.user_name?.trim() || licData.email?.trim() || serial;
     lastData = { serial_code: serial, display_name: displayName, date: dateLabel, records: results };
 
     setTimeout(() => { renderTable(); showPage('result'); }, 400);
-
-  } catch(e) {
-    console.error(e);
-    showError('發生錯誤：' + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '查詢訓練紀錄';
-  }
 }
 
 // ── 下載更新檔：驗證 Email 是否在後台，通過後給出下載頁連結 ──────────────────
@@ -759,7 +766,7 @@ function renderTable(resetFilter = true) {
     tr.innerHTML = `
       <td style="color:var(--muted);font-size:.75rem">${i+1}</td>
       <td style="font-family:'Rajdhani',sans-serif;font-size:.8rem;color:var(--text)">${esc(r.date)}</td>
-      <td style="font-family:'Rajdhani',sans-serif;font-weight:600;color:var(--accent)">${esc(r.player_id)}</td>
+      <td style="font-family:'Rajdhani',sans-serif;font-weight:600;color:var(--accent)">${esc(r.player_id)}${courseName(r)}</td>
       <td>${esc(r.scene)}</td>
       <td>${difficultyCell(r.difficulty)}</td>
       <td style="font-family:'Rajdhani',sans-serif">第 ${r.sub_index != null ? r.sub_index : 1} 次</td>
@@ -833,9 +840,19 @@ function ratingCell(v) {
   return `<span class="badge badge-pass">${v}</span>`;
 }
 
+// 開啟課程後，在學員代碼下方顯示姓名（course.js）
+function courseName(r) {
+  const e = window.courseLookup?.(r.player_id);
+  return [e?.name, r.course].filter(Boolean)
+    .map(t => `<div style="font-family:'Noto Sans TC',sans-serif;font-weight:400;color:var(--text)">${esc(t)}</div>`).join('');
+}
+
 function exportCSV() {
   if (!lastData) return;
-  const headers = ['#','時間','學員代碼','場景','難易度','操作次數','選擇滅火器',
+  const safe = v => /^[=+\-@]/.test(v) ? "'" + v : v; // 現場登記的文字，避免 Excel 當成公式執行
+  const named = lastData.records.some(r => window.courseLookup?.(r.player_id)); // 有開啟課程才多這幾欄
+  const who = r => { const e = window.courseLookup?.(r.player_id); return named ? [e?.name ?? '', e?.employee_no ?? '', r.course].map(safe) : []; };
+  const headers = ['#','時間','學員代碼',...(named ? ['姓名','員工編號','課程'] : []),'場景','難易度','操作次數','選擇滅火器',
     '20秒內試噴','有效射程外試噴','試噴距離(m)','最大射程開始滅火','開始滅火距離(m)',
     '油不濺出(全程)','噴射無斷續','滅火成功','完成時間','特殊失誤','其他操作細項','綜合評定'];
   // Only export records whose scene is currently active, sorted by time ascending
@@ -843,7 +860,7 @@ function exportCSV() {
     .filter(r => activeScenes.has(r.scene))
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const rows = filtered.map((r, i) => [
-    i+1, r.date, r.player_id, r.scene, (r.difficulty === 1 ? '困難' : r.difficulty === 0 ? '普通' : '—'), '第'+(r.sub_index != null ? r.sub_index : 1)+'次', r.select_fe,
+    i+1, r.date, r.player_id, ...who(r), r.scene, (r.difficulty === 1 ? '困難' : r.difficulty === 0 ? '普通' : '—'), '第'+(r.sub_index != null ? r.sub_index : 1)+'次', r.select_fe,
     boolStr(r.trial_in_20s), boolStr(r.trial_outside), r.trial_distance,
     boolStr(r.fire_max_range), r.fire_distance, boolStr(r.no_oil_splash), boolStr(r.no_intermittent),
     boolStr(r.is_success), r.kill_time, r.sp_wrong, r.other_details,
@@ -947,5 +964,6 @@ function getPerfectRatingScenes9Plus(id, FireExtin_id, game_timer) {
   return                                                { rating:'🥉 銅牌高手 成功', medal:'bronze', score:80  };
 }
 </script>
+<script src="course.js"></script>
 </body>
 </html>

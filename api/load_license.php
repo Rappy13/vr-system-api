@@ -1,6 +1,7 @@
 <?php
 // load_license.php - 讀取License資料
 require_once 'config.php';
+require_once __DIR__ . '/record_auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse(false, 'Method not allowed', null, 405);
@@ -80,9 +81,19 @@ try {
         }
 
     } elseif ($user_name) {
-        $sql  = "SELECT * FROM License WHERE user_name = :user_name";
+        // 單位名稱容易猜到，必須登入才能查；非 admin 只能查自己建立的授權
+        $caller = getRecordCaller($conn);
+        if (!$caller) {
+            sendResponse(false, 'Unauthorized', null, 401);
+        }
+        $sql    = "SELECT * FROM License WHERE user_name = :user_name";
+        $params = [':user_name' => $user_name];
+        if (($caller['role'] ?? '') !== 'admin') {
+            $sql .= " AND parent = :parent";
+            $params[':parent'] = $caller['objectId'];
+        }
         $stmt = $conn->prepare($sql);
-        $stmt->execute([':user_name' => $user_name]);
+        $stmt->execute($params);
         $results = $stmt->fetchAll();
 
         foreach ($results as &$r) castLicense($r);

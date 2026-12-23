@@ -2,6 +2,7 @@
 // save_vr_record.php - 儲存VR_Player_Record資料
 
 require_once 'config.php';
+require_once __DIR__ . '/record_auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse(false, 'Method not allowed', null, 405);
@@ -16,6 +17,16 @@ try {
     
     $conn = getDBConnection();
     
+    // 只有 admin 登入後才能用 objectId 覆寫既有紀錄。
+    // App 沒有登入，只會新增（objectId 是空字串）；萬一帶了 objectId，
+    // 也忽略它並存成新紀錄，成績不會遺失，也不會蓋掉別人的資料。
+    if (!empty($input['objectId'])) {
+        $caller = getRecordCaller($conn);
+        if (($caller['role'] ?? '') !== 'admin') {
+            unset($input['objectId']);
+        }
+    }
+
     // 如果沒有提供objectId，生成新的
     if (empty($input['objectId'])) {
         do {

@@ -2,6 +2,13 @@
 // load_vr_record.php - 讀取VR_Player_Record資料
 
 require_once 'config.php';
+require_once __DIR__ . '/record_auth.php';
+
+function castVrRecord(array &$r): void {
+    foreach (['age', 'scene', 'sexual'] as $f) {
+        $r[$f] = $r[$f] ? (int)$r[$f] : null;
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse(false, 'Method not allowed', null, 405);
@@ -24,90 +31,68 @@ try {
         $scene = isset($input['scene']) ? (int)$input['scene'] : null;
     }
     
+    // ── 權限 ──────────────────────────────────────────────────
+    // 未登入：只能用 user（授權的 objectId）查該授權自己的紀錄。
+    //         record.html 就是先用序號／Email 查到 objectId 再這樣查，必須保留。
+    // 已登入：admin 可查全部；其他角色只能查自己建立的授權底下的紀錄。
+    $caller  = getRecordCaller($conn);
+    $isAdmin = $caller && ($caller['role'] ?? '') === 'admin';
+
+    if (!$caller && (!is_string($user) || !$user || $objectId || $player_id)) {
+        sendResponse(false, 'Unauthorized', null, 401);
+    }
+
+    $where  = [];
+    $params = [];
+    if ($caller && !$isAdmin) {
+        $where[] = 'user IN (SELECT objectId FROM License WHERE parent = :parent)';
+        $params[':parent'] = $caller['objectId'];
+    }
+
     // 根據不同條件查詢
     if ($objectId) {
         // 根據objectId查詢單筆資料
-        $sql = "SELECT * FROM VR_Player_Record WHERE objectId = :objectId";
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([':objectId' => $objectId]);
+        $where[] = 'objectId = :objectId';
+        $params[':objectId'] = $objectId;
+        $stmt = $conn->prepare('SELECT * FROM VR_Player_Record WHERE ' . implode(' AND ', $where));
+        $stmt->execute($params);
         $result = $stmt->fetch();
-        
-        if ($result) {
-            $result['age'] = $result['age'] ? (int)$result['age'] : null;
-            $result['scene'] = $result['scene'] ? (int)$result['scene'] : null;
-            $result['sexual'] = $result['sexual'] ? (int)$result['sexual'] : null;
-            
-            sendResponse(true, 'VR Player Record found', $result);
-        } else {
+
+        if (!$result) {
             sendResponse(false, 'VR Player Record not found', null, 404);
         }
-        
-    } elseif ($player_id) {
-        // 根據player_id查詢（可能多筆）
-        $sql = "SELECT * FROM VR_Player_Record WHERE player_id = :player_id ORDER BY fake_time DESC";
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([':player_id' => $player_id]);
-        $results = $stmt->fetchAll();
-        
-        foreach ($results as &$result) {
-            $result['age'] = $result['age'] ? (int)$result['age'] : null;
-            $result['scene'] = $result['scene'] ? (int)$result['scene'] : null;
-            $result['sexual'] = $result['sexual'] ? (int)$result['sexual'] : null;
-        }
-        
-        sendResponse(true, 'Found ' . count($results) . ' records', $results);
-        
+        castVrRecord($result);
+        sendResponse(true, 'VR Player Record found', $result);
+    }
+
+    $paging = '';
+    if ($player_id) {
+        $where[] = 'player_id = :player_id';
+        $params[':player_id'] = $player_id;
     } elseif ($user) {
-        // 根據user查詢（可能多筆）
-        $sql = "SELECT * FROM VR_Player_Record WHERE user = :user ORDER BY fake_time DESC";
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([':user' => $user]);
-        $results = $stmt->fetchAll();
-        
-        foreach ($results as &$result) {
-            $result['age'] = $result['age'] ? (int)$result['age'] : null;
-            $result['scene'] = $result['scene'] ? (int)$result['scene'] : null;
-            $result['sexual'] = $result['sexual'] ? (int)$result['sexual'] : null;
-        }
-        
-        sendResponse(true, 'Found ' . count($results) . ' records', $results);
-        
+        $where[] = 'user = :user';
+        $params[':user'] = $user;
     } elseif ($scene !== null) {
-        // 根據scene查詢（可能多筆）
-        $sql = "SELECT * FROM VR_Player_Record WHERE scene = :scene ORDER BY fake_time DESC";
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([':scene' => $scene]);
-        $results = $stmt->fetchAll();
-        
-        foreach ($results as &$result) {
-            $result['age'] = $result['age'] ? (int)$result['age'] : null;
-            $result['scene'] = $result['scene'] ? (int)$result['scene'] : null;
-            $result['sexual'] = $result['sexual'] ? (int)$result['sexual'] : null;
-        }
-        
-        sendResponse(true, 'Found ' . count($results) . ' records', $results);
-        
+        $where[] = 'scene = :scene';
+        $params[':scene'] = $scene;
     } else {
         // 查詢全部（可加分頁）
-        $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 100;
-        $offset = isset($_GET['offset']) ? (int)$_GET['offset'] : 0;
-        
-        $sql = "SELECT * FROM VR_Player_Record ORDER BY fake_time DESC LIMIT :limit OFFSET :offset";
-        $stmt = $conn->prepare($sql);
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-        $stmt->execute();
-        $results = $stmt->fetchAll();
-        
-        foreach ($results as &$result) {
-            $result['age'] = $result['age'] ? (int)$result['age'] : null;
-            $result['scene'] = $result['scene'] ? (int)$result['scene'] : null;
-            $result['sexual'] = $result['sexual'] ? (int)$result['sexual'] : null;
-        }
-        
-        sendResponse(true, 'Found ' . count($results) . ' records', $results);
+        $limit  = isset($_GET['limit'])  ? max(0, (int)$_GET['limit'])  : 100;
+        $offset = isset($_GET['offset']) ? max(0, (int)$_GET['offset']) : 0;
+        $paging = " LIMIT {$limit} OFFSET {$offset}";
     }
-    
+
+    $sql = 'SELECT * FROM VR_Player_Record'
+         . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+         . ' ORDER BY fake_time DESC' . $paging;
+    $stmt = $conn->prepare($sql);
+    $stmt->execute($params);
+    $results = $stmt->fetchAll();
+    foreach ($results as &$r) castVrRecord($r);
+    unset($r);
+
+    sendResponse(true, 'Found ' . count($results) . ' records', $results);
+
 } catch(PDOException $e) {
     sendResponse(false, 'Database error: ' . $e->getMessage(), null, 500);
 } catch(Exception $e) {

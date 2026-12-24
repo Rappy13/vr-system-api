@@ -45,8 +45,15 @@ try {
     $where  = [];
     $params = [];
     if ($caller && !$isAdmin) {
-        $where[] = 'user IN (SELECT objectId FROM License WHERE parent = :parent)';
-        $params[':parent'] = $caller['objectId'];
+        // 先查出授權再比對：兩張表的文字定序可能不同，直接用子查詢會出錯
+        $stmt = $conn->prepare('SELECT objectId FROM License WHERE parent = ?');
+        $stmt->execute([$caller['objectId']]);
+        $keys = ["''"];
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $i => $lic) {
+            $keys[] = ":lic{$i}";
+            $params[":lic{$i}"] = $lic;
+        }
+        $where[] = 'user IN (' . implode(',', $keys) . ')';
     }
 
     // 根據不同條件查詢

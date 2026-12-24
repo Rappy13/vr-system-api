@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>測驗登記｜FireAway XR</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0a0e17; color: #e2e8f0; font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; line-height: 1.6; min-height: 100vh; padding: 2rem 1.25rem; }
+  main { max-width: 26rem; margin: 0 auto; }
+  h1 { font-size: 1.5rem; line-height: 1.35; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+  label { display: block; font-size: .95rem; margin-bottom: .4rem; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.1rem; padding: .8rem 1rem; color: inherit; background: #161d2e; border: 1px solid #334662; border-radius: 8px; margin-bottom: 1.25rem; }
+  input:focus-visible, button:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
+  .agree { display: flex; gap: .7rem; align-items: flex-start; font-size: .9rem; color: #b6c2d3; margin-bottom: 1.5rem; }
+  .agree input { width: 1.3rem; height: 1.3rem; flex: none; margin-top: .1rem; accent-color: #00d4ff; }
+  button { width: 100%; font: inherit; font-size: 1.1rem; font-weight: 700; padding: .9rem; border: 0; border-radius: 8px; background: #00d4ff; color: #001018; }
+  button:disabled { opacity: .5; }
+  #err { color: #fca5a5; margin-top: 1rem; min-height: 1.6rem; }
+  .code { font-size: 3rem; font-weight: 700; letter-spacing: .15em; color: #00d4ff; margin: .5rem 0 1rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">讀取中…</h1>
+  <form id="form" hidden>
+    <label for="name">姓名</label>
+    <input type="text" id="name" maxlength="40" autocomplete="name" required>
+    <label for="emp">員工編號（沒有可留空）</label>
+    <input type="text" id="emp" maxlength="30" autocomplete="off">
+    <label class="agree"><input type="checkbox" id="agree" required><span id="notice"></span></label>
+    <button id="send">送出登記</button>
+  </form>
+  <section id="done" hidden>
+    <p>你的代碼</p>
+    <div class="code" id="code"></div>
+    <p>請等候教官安排，並告訴教官你的姓名或代碼。</p>
+  </section>
+  <p id="err" role="alert"></p>
+</main>
+<script>
+const BASE = 'https://vr-system-api.onrender.com';
+const token = new URLSearchParams(location.search).get('c') || '';
+const $ = id => document.getElementById(id);
+async function call(data) {
+  let j;
+  try {
+    const r = await fetch(`${BASE}/api/course_join.php`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...data }) });
+    j = await r.json();
+  } catch { throw new Error('無法連線，請確認網路後再試'); }
+  if (!j.success) throw new Error(j.message === 'Not found' ? '目前不開放登記' : j.message);
+  return j.data;
+}
+call({}).then(d => {
+  $('title').textContent = d.course;
+  $('notice').textContent = `我同意主辦單位蒐集姓名和員工編號，只用於這次訓練的報到和成績對照，並在課程結束後約 ${d.keep_days} 天自動刪除。需要提早刪除可告訴教官。`;
+  $('form').hidden = false;
+}).catch(e => { $('title').textContent = '無法登記'; $('err').textContent = e.message; });
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('send').disabled = true;
+  $('err').textContent = '';
+  try {
+    const d = await call({ name: $('name').value.trim(), employee_no: $('emp').value.trim(), agree: $('agree').checked });
+    $('title').textContent = '登記完成';
+    $('code').textContent = d.code;
+    $('form').hidden = true;
+    $('done').hidden = false;
+  } catch (err) { $('err').textContent = err.message; }
+  $('send').disabled = false;
+};
+</script>
+</body>
+</html>

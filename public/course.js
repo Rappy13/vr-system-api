@@ -107,7 +107,9 @@
     direct.onclick = open;
     $('entry-more').append(direct);
     document.addEventListener('account', () => { // 換帳號時一併關閉課程，避免下一個人看到姓名
-      if (!account && session) { call('logout').catch(() => {}); close(); } else render();
+      if (!account && session) { call('logout').catch(() => {}); close(); }
+      renderAccount();
+      render();
     });
 
     const page = document.createElement('div');
@@ -138,9 +140,11 @@
             <input class="field-input" id="cs-c-name" maxlength="60" required></div>
           <div class="field-group"><label class="field-label" for="cs-c-end">課程結束日期</label>
             <input class="field-input" id="cs-c-end" type="date" required></div>
-          <div class="field-group"><label class="field-label" for="cs-c-serial">第一台頭盔的序號</label>
+          <div class="field-group" id="cs-c-own" hidden><span class="field-label">使用的頭盔</span>
+            <div class="cs-mine" id="cs-c-list" style="margin:0"></div></div>
+          <div class="field-group cs-c-typed"><label class="field-label" for="cs-c-serial">第一台頭盔的序號</label>
             <input class="field-input" id="cs-c-serial" autocomplete="off" spellcheck="false" required></div>
-          <div class="field-group"><label class="field-label" for="cs-c-nick">頭盔名稱</label>
+          <div class="field-group cs-c-typed"><label class="field-label" for="cs-c-nick">頭盔名稱</label>
             <input class="field-input" id="cs-c-nick" maxlength="30" value="1 號機"></div>
           <div class="field-group"><label class="field-label" for="cs-c-pw">設定管理密碼（至少 8 個字）</label>
             <input class="field-input" id="cs-c-pw" type="password" minlength="8" autocomplete="new-password" required></div>
@@ -170,9 +174,11 @@
           <p id="cs-cur-hint" style="margin:1rem 0 .5rem"></p>
           <button class="cs-btn" id="cs-cur-all" type="button"></button>
           <form class="cs-row" id="cs-dev" style="margin-top:1rem">
-            <input class="field-input" id="cs-d-serial" placeholder="序號" aria-label="序號" autocomplete="off" required>
+            <select class="field-input" id="cs-d-own" aria-label="選擇頭盔" hidden></select>
+            <input class="field-input" id="cs-d-serial" placeholder="Email 或序號" aria-label="頭盔的 Email 或序號" autocomplete="off" required>
             <input class="field-input" id="cs-d-nick" placeholder="名稱，例如 2 號機" aria-label="頭盔名稱" maxlength="30">
             <button class="cs-btn">加入頭盔</button>
+            <div class="cs-mine" id="cs-d-list" style="flex-basis:100%;margin:0" hidden></div>
           </form>
         </section>
         <section class="cs-card cs-wide">
@@ -217,11 +223,25 @@
     $('cs-close').onclick = () => { call('logout').catch(() => {}); close(); };
     form('cs-login', () => call('login', { code: val('cs-l-code'), password: $('cs-l-pw').value }));
     form('cs-create', async () => {
-      await call('create', { name: val('cs-c-name'), end_date: val('cs-c-end'), serial_code: val('cs-c-serial'), nickname: val('cs-c-nick'), password: $('cs-c-pw').value });
+      await call('create', { name: val('cs-c-name'), end_date: val('cs-c-end'), ...(account ? { account: account.id, headsets: picked() } : { serial_code: val('cs-c-serial'), nickname: val('cs-c-nick') }), password: $('cs-c-pw').value });
       account?.courses.unshift({ code: course.code, name: course.name, end_date: course.end_date, ended: false });
       return `課程已建立。課程代碼是 ${course.code}，下次開啟時要用。`;
     });
-    form('cs-dev', () => call('add_device', { serial_code: val('cs-d-serial'), nickname: val('cs-d-nick') }), true);
+    form('cs-dev', async () => {
+      const list = $('cs-d-list'), nickname = val('cs-d-nick'), who = val('cs-d-serial');
+      let send = { serial_code: who };
+      if ($('cs-d-own').value) send = { account: account.id, headsets: [$('cs-d-own').value] };
+      else if (!list.hidden) send = { account: who, headsets: checked(list) };
+      const { data } = await call('add_device', { nickname, ...send });
+      if (data.choices) { // 這個 Email 有好幾台，選好再按一次
+        list.innerHTML = choices(data.choices);
+        list.hidden = false;
+        throw new Error('這個 Email 有好幾台頭盔，請勾選要加入的，再按一次「加入頭盔」');
+      }
+      list.hidden = true;
+    }, true);
+    $('cs-d-serial').oninput = () => { $('cs-d-list').hidden = true; };
+    $('cs-d-own').onchange = () => typed();
     form('cs-late', () => call('add_entries', { entries: [{ code: val('cs-a-code'), name: val('cs-a-name'), employee_no: val('cs-a-emp') }] }), true);
     form('cs-set', () => call('update', { name: val('cs-s-name'), end_date: val('cs-s-end'), join_open: course.join_open }));
     click('cs-toggle', () => call('update', { name: course.name, end_date: course.end_date, join_open: !course.join_open }));
@@ -276,12 +296,35 @@
       else if (b) run(b, () => call(b.dataset.do, { id: +b.dataset.id, on: b.dataset.on === '1' }));
     });
 
+    renderAccount();
     session = sessionStorage.getItem(KEY);
     if (session) call('get').catch(() => {});
     render();
     timer = setInterval(() => { // 現場登記的人會自動出現
       if (session && !document.hidden && $('page-course').classList.contains('active')) call('get').catch(() => {});
     }, 10000);
+  }
+
+  // 從 Email 進入時不用輸入序號：列出這個帳號的頭盔，送出的是授權 ID，由後台對應序號
+  const usable = () => (account?.licenses || []).filter(l => l.active);
+  const picked = () => usable().length === 1 ? [usable()[0].objectId]
+    : checked($('cs-c-list'));
+  const checked = el => [...el.querySelectorAll('input:checked')].map(i => i.value);
+  const headset = l => `${esc(l.serial)}${l.name ? `　${esc(l.name)}` : ''}`;
+  const choices = list => list.map(l =>
+    `<label class="cs-btn" style="justify-content:flex-start"><input type="checkbox" value="${esc(l.objectId)}" checked>${headset(l)}</label>`).join('');
+  function typed() { // 加入頭盔：選「其他頭盔」才出現輸入欄位
+    const other = $('cs-d-own').hidden || !$('cs-d-own').value;
+    $('cs-d-serial').hidden = !other;
+    $('cs-d-serial').required = other;
+  }
+  function renderAccount() {
+    const own = usable();
+    document.querySelectorAll('.cs-c-typed').forEach(e => { e.hidden = !!account; });
+    $('cs-c-serial').required = !account;
+    $('cs-c-own').hidden = !account || own.length === 1;
+    $('cs-c-list').innerHTML = choices(own)
+      || '<span>這個帳號沒有啟用中的頭盔</span>';
   }
 
   const val = id => $(id).value.trim();
@@ -299,7 +342,7 @@
     $(id).onsubmit = async e => {
       e.preventDefault();
       const ok = await run(e.submitter || $(id).querySelector('button'), fn);
-      if (ok && reset) $(id).reset();
+      if (ok && reset) { $(id).reset(); render(); }
       if (ok) $(id).querySelectorAll('[type=password]').forEach(i => { i.value = ''; });
     };
   }
@@ -368,6 +411,14 @@
       ${d.linked ? '' : '<p style="color:var(--warn);margin:.4rem 0 0">尚未連結：請先在頭盔登入這組序號，再按「重新連結」</p>'}
       <div class="cs-row"><button class="cs-btn" data-do="set_current" data-on="${d.current === 'this' ? 0 : 1}" data-id="${d.id}">${d.current === 'this' ? '取消指定' : '改用這門課程'}</button><button class="cs-btn" data-do="relink_device" data-id="${d.id}">重新連結</button><button class="cs-btn danger" data-do="delete_device" data-id="${d.id}">移除</button></div>
     </td></tr>`).join('') || '<tr><td>還沒有頭盔，請在下方加入。</td></tr>';
+
+    const rest = usable().filter(l => !course.devices.some(d => d.license === l.objectId));
+    const options = rest.map(l => `<option value="${esc(l.objectId)}">${headset(l)}</option>`).join('') + '<option value="">用 Email 或序號加入其他頭盔…</option>';
+    if ($('cs-d-own').dataset.now !== options) { // 沒有變就不動，才不會蓋掉正在選的
+      $('cs-d-own').innerHTML = $('cs-d-own').dataset.now = options;
+    }
+    $('cs-d-own').hidden = !rest.length;
+    typed();
 
     const allThis = course.devices.every(d => d.current === 'this');
     $('cs-cur-all').hidden = course.devices.length < 2;

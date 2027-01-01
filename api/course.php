@@ -16,6 +16,24 @@ function courseLicense(PDO $pdo, string $serial): string {
     return $found;
 }
 
+/**
+ * 要加入的頭盔序號。從 Email 進入的人不用輸入序號，只送授權 ID，由這裡對應，完整序號不會傳到瀏覽器。
+ * 只接受屬於這個帳號的授權；沒有帳號（教官直接開啟）就用輸入的序號。
+ */
+function courseSerials(PDO $pdo, array $in): array {
+    $account = courseStr($in, 'account', 190);
+    if ($account === '') return [courseStr($in, 'serial_code', 100)];
+    $want = $in['headsets'] ?? null;
+    if (!is_array($want) || !$want || count($want) > COURSE_MAX_DEVICES) sendResponse(false, '請至少選一台頭盔', null, 400);
+    $own = array_column(courseAccountLicenses($pdo, $account), 'serial_code', 'objectId');
+    $out = [];
+    foreach ($want as $w) {
+        if (!is_string($w) || !isset($own[$w])) sendResponse(false, '找不到這台頭盔', null, 404);
+        $out[$w] = $own[$w];
+    }
+    return array_values($out);
+}
+
 function courseAddDevice(PDO $pdo, int $courseId, string $serial, string $nickname): bool {
     $serial = courseLicense($pdo, $serial);
     $stmt = $pdo->prepare('SELECT COUNT(*) FROM CourseDevice WHERE course_id = ?');
@@ -55,8 +73,10 @@ function courseData(PDO $pdo, int $id): array {
 
     $stmt = $pdo->prepare('SELECT id, serial_code, nickname, device_ids FROM CourseDevice WHERE course_id = ? ORDER BY id');
     $stmt->execute([$id]);
+    $lic = $pdo->prepare('SELECT objectId FROM License WHERE serial_code = ?');
     $c['devices'] = array_map(fn($d) => [
         'id'       => (int)$d['id'],
+        'license'  => $lic->execute([$d['serial_code']]) ? $lic->fetchColumn() : null,
         'nickname' => $d['nickname'],
         'serial'   => '…' . mb_substr($d['serial_code'], -4),
         'linked'   => $d['device_ids'] !== '[]',
@@ -89,11 +109,13 @@ try {
         if ($name === '') sendResponse(false, '請輸入課程名稱', null, 400);
         if (mb_strlen($pw) < 8 || strlen($pw) > 72) sendResponse(false, '管理密碼至少 8 個字', null, 400);
         $end    = courseEndDate(courseStr($in, 'end_date', 10));
-        $serial = courseLicense($pdo, courseStr($in, 'serial_code', 100)); // 要有序號才能建立，只知道 Email 不行
+        $serials = array_map(fn($s) => courseLicense($pdo, $s), courseSerials($pdo, $in));
 
         $stmt = $pdo->prepare('SELECT COUNT(*) FROM CourseDevice d JOIN Course c ON c.id = d.course_id WHERE d.serial_code = ? AND c.end_date >= ?');
-        $stmt->execute([$serial, courseToday()]);
-        if ((int)$stmt->fetchColumn() >= 30) sendResponse(false, '這台頭盔進行中的課程太多，請先刪除舊課程', null, 409);
+        foreach ($serials as $serial) {
+            $stmt->execute([$serial, courseToday()]);
+            if ((int)$stmt->fetchColumn() >= 30) sendResponse(false, '這台頭盔進行中的課程太多，請先刪除舊課程', null, 409);
+        }
 
         $stmt = $pdo->prepare('SELECT 1 FROM Course WHERE code = ?');
         do {
@@ -102,9 +124,9 @@ try {
         } while ($stmt->fetchColumn());
         $pdo->beginTransaction();
         $pdo->prepare('INSERT INTO Course (code, join_token, name, customer, password_hash, end_date, created_at) VALUES (?,?,?,?,?,?,?)')
-            ->execute([$code, bin2hex(random_bytes(16)), $name, courseCustomer($pdo, $serial), password_hash($pw, PASSWORD_DEFAULT), $end, courseNow()]);
+            ->execute([$code, bin2hex(random_bytes(16)), $name, courseCustomer($pdo, $serials[0]), password_hash($pw, PASSWORD_DEFAULT), $end, courseNow()]);
         $id = (int)$pdo->lastInsertId();
-        courseAddDevice($pdo, $id, $serial, courseStr($in, 'nickname', 30));
+        foreach ($serials as $serial) courseAddDevice($pdo, $id, $serial, count($serials) === 1 ? courseStr($in, 'nickname', 30) : '');
         $session = courseOpenSession($pdo, $id);
         $pdo->commit();
         sendResponse(true, '課程已建立', ['session' => $session, 'course' => courseData($pdo, $id)], 201);
@@ -209,7 +231,29 @@ try {
             break;
 
         case 'add_device':
-            courseAddDevice($pdo, $id, courseStr($in, 'serial_code', 100), courseStr($in, 'nickname', 30));
+            // 可以填序號或 Email。Email 有好幾台時先回傳清單讓教官選，再用 account + headsets 送一次
+            $who = courseStr($in, 'serial_code', 190);
+            if (courseStr($in, 'account', 190) === '' && str_contains($who, '@')) {
+                $own = array_filter(courseAccountLicenses($pdo, $who), fn($l) => $l['active']);
+                if (!$own) sendResponse(false, '找不到這個 Email，或沒有啟用中的頭盔', null, 404);
+                $stmt = $pdo->prepare('SELECT serial_code FROM CourseDevice WHERE course_id = ?');
+                $stmt->execute([$id]);
+                $used = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                $own  = array_values(array_filter($own, fn($l) => !in_array($l['serial_code'], $used, true)));
+                if (!$own) sendResponse(false, '這個 Email 的頭盔已經在課程裡', null, 409);
+                if (count($own) > 1) {
+                    sendResponse(true, 'OK', ['choices' => array_map(fn($l) => [
+                        'objectId' => $l['objectId'],
+                        'name'     => trim((string)$l['user_name']),
+                        'serial'   => '…' . mb_substr($l['serial_code'], -4),
+                    ], $own)]);
+                }
+                $in = ['account' => $who, 'headsets' => [$own[0]['objectId']]] + $in;
+            }
+            $serials = courseSerials($pdo, $in);
+            $pdo->beginTransaction();
+            foreach ($serials as $s) courseAddDevice($pdo, $id, $s, count($serials) === 1 ? courseStr($in, 'nickname', 30) : '');
+            $pdo->commit();
             break;
 
         case 'relink_device': // 換頭盔或重裝 App 之後，重新記下目前綁定的裝置

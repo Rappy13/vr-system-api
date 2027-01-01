@@ -137,6 +137,15 @@ function courseDelete(PDO $pdo, int $id): void {
     $pdo->prepare('DELETE FROM Course WHERE id = ?')->execute([$id]);
 }
 
+/** 用 Email 或序號找出這個帳號的授權。 */
+function courseAccountLicenses(PDO $pdo, string $id): array {
+    $isEmail = str_contains($id, '@');
+    $stmt    = $pdo->prepare('SELECT objectId, serial_code, user_name, active FROM License WHERE '
+        . ($isEmail ? 'LOWER(TRIM(email)) = ?' : 'serial_code = ?') . ' ORDER BY serial_code');
+    $stmt->execute([$isEmail ? strtolower($id) : $id]);
+    return $stmt->fetchAll();
+}
+
 /** 同一個客戶：授權的 Email 相同；沒有 Email 就只算這一組序號。 */
 function courseCustomer(PDO $pdo, string $serial): string {
     $stmt = $pdo->prepare('SELECT email FROM License WHERE serial_code = ?');

@@ -13,18 +13,18 @@ try {
 
     $pdo     = getDBConnection();
     $isEmail = str_contains($id, '@');
-    $stmt    = $pdo->prepare('SELECT objectId, serial_code, user_name FROM License WHERE '
-        . ($isEmail ? 'LOWER(TRIM(email)) = ?' : 'serial_code = ?') . ' ORDER BY serial_code');
-    $stmt->execute([$isEmail ? strtolower($id) : $id]);
-    $rows = $stmt->fetchAll();
+    $rows    = courseAccountLicenses($pdo, $id);
     if (!$rows) sendResponse(false, $isEmail ? '找不到這個 Email，請確認後再試' : '找不到這組序號，請確認後再試', null, 404);
 
     $courses = [];
     if (courseEnabled()) {
         $pdo = courseDb();
         if ($isEmail) {
-            $stmt = $pdo->prepare('SELECT code, name, end_date FROM Course WHERE customer = ? ORDER BY end_date DESC, id DESC LIMIT 50');
-            $stmt->execute([mb_substr('email:' . strtolower($id), 0, 190)]);
+            // 自己建立的課程，加上別人建立、但用到自己頭盔的課程
+            $serials = array_column($rows, 'serial_code');
+            $stmt = $pdo->prepare('SELECT code, name, end_date FROM Course WHERE customer = ? OR id IN (SELECT course_id FROM CourseDevice WHERE serial_code IN ('
+                . implode(',', array_fill(0, count($serials), '?')) . ')) ORDER BY end_date DESC, id DESC LIMIT 50');
+            $stmt->execute(array_merge([mb_substr('email:' . strtolower($id), 0, 190)], $serials));
         } else {
             $stmt = $pdo->prepare('SELECT c.code, c.name, c.end_date FROM Course c JOIN CourseDevice d ON d.course_id = c.id
                                    WHERE d.serial_code = ? ORDER BY c.end_date DESC, c.id DESC LIMIT 50');
@@ -41,6 +41,7 @@ try {
             'objectId' => $r['objectId'],
             'name'     => trim((string)$r['user_name']),
             'serial'   => '…' . mb_substr((string)$r['serial_code'], -4),
+            'active'   => (bool)$r['active'],
         ], $rows),
         'courses'  => $courses,
     ]);

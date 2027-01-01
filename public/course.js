@@ -1,5 +1,5 @@
 // course.js - 紀錄查詢網頁的「課程」功能（建立課程、匯入名單、現場登記 QR code、頭盔）
-// 伺服器沒有開放時什麼都不做，頁面和原本完全一樣。使用 record.html 的 BASE、esc、showPage。
+// 伺服器沒有開放時什麼都不做，頁面和原本完全一樣。使用 record.html 的 BASE、esc、showPage、account、resultFrom。
 (() => {
   const API = `${BASE}/api/course.php`;
   const KEY = 'fireaway.course';          // 分頁關閉就清掉
@@ -60,15 +60,22 @@
       .cs-row > .field-input { flex: 1 1 9rem; width: auto; min-width: 0; }
       .cs-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: .6rem 1rem; border-radius: 6px; cursor: pointer; font: inherit; font-size: .85rem; white-space: nowrap; }
       .cs-btn:hover { border-color: var(--accent); }
-      .cs-btn:focus-visible, .btn-download:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .cs-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .cs-btn.primary { background: var(--accent); border-color: var(--accent); color: #001018; font-weight: 700; }
       .cs-btn.danger { color: #fca5a5; }
       .cs-btn:disabled { opacity: .5; cursor: not-allowed; }
+      .cs-mine { display: grid; gap: .5rem; margin-bottom: 1.25rem; max-height: 15rem; overflow-y: auto; }
+      .cs-mine .cs-btn { display: flex; justify-content: space-between; gap: 1rem; text-align: left; white-space: normal; }
+      .cs-mine .cs-btn[aria-pressed=true] { border-color: var(--accent); background: rgba(0,212,255,.1); }
+      .cs-mine span { color: #94a3b8; white-space: nowrap; }
       .cs-scroll { overflow-x: auto; }
       .cs-card table { min-width: 0; font-size: .88rem; }
       .cs-card td, .cs-card th { text-align: left; padding: .6rem .5rem; }
       .cs-card td.act { text-align: right; }
       .cs-card td.act .cs-btn { padding: .35rem .65rem; margin-left: .3rem; }
+      .cs-card td.cs-dev { white-space: normal; padding: .8rem 0; }
+      .cs-dev .cs-row + .cs-row, .cs-dev p + .cs-row { margin-top: .6rem; }
+      .cs-dev .cs-btn { padding: .35rem .65rem; }
       .cs-qr { background: #fff; border-radius: 8px; padding: 12px; width: 200px; height: 200px; flex: none; }
       .cs-qr svg { width: 100%; height: 100%; display: block; }
       .cs-code { font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 1px; color: var(--accent); }
@@ -86,18 +93,29 @@
     document.head.appendChild(s);
 
     const btn = document.createElement('button');
-    btn.className = 'btn-download';
+    btn.className = 'menu-item';
     btn.id = 'btn-course';
-    btn.textContent = '課程與名單';
-    btn.onclick = () => { showPage('course'); say(''); render(); };
+    btn.innerHTML = '<b>課程與名單</b><span>建立課程、匯入學員、現場掃碼登記</span>';
+    const open = () => { showPage('course'); say(''); render(); };
+    btn.onclick = open;
     $('btn-download').before(btn);
+    // 教官不一定知道 Email，用課程代碼和密碼就能開啟
+    const direct = document.createElement('button');
+    direct.className = 'btn-text';
+    direct.id = 'btn-course-direct';
+    direct.textContent = '我是教官，用課程代碼開啟課程';
+    direct.onclick = open;
+    $('entry-more').append(direct);
+    document.addEventListener('account', () => { // 換帳號時一併關閉課程，避免下一個人看到姓名
+      if (!account && session) { call('logout').catch(() => {}); close(); } else render();
+    });
 
     const page = document.createElement('div');
     page.id = 'page-course';
     page.className = 'page';
     page.innerHTML = `
       <div class="result-header">
-        <button class="btn-back" id="cs-back">← 返回查詢</button>
+        <button class="btn-back" id="cs-back">← 返回</button>
         <div class="result-meta" id="cs-meta"></div>
         <button class="btn-export" id="cs-close" hidden>關閉課程</button>
       </div>
@@ -106,6 +124,7 @@
       <div class="cs-main" id="cs-gate">
         <form class="cs-card" id="cs-login">
           <h2>開啟課程</h2>
+          <div id="cs-mine" class="cs-mine" hidden></div>
           <div class="field-group"><label class="field-label" for="cs-l-code">課程代碼</label>
             <input class="field-input" id="cs-l-code" list="cs-recent" maxlength="12" autocomplete="off" required>
             <datalist id="cs-recent"></datalist></div>
@@ -148,6 +167,8 @@
         <section class="cs-card">
           <h2>頭盔</h2>
           <div class="cs-scroll"><table><tbody id="cs-devices"></tbody></table></div>
+          <p id="cs-cur-hint" style="margin:1rem 0 .5rem"></p>
+          <button class="cs-btn" id="cs-cur-all" type="button"></button>
           <form class="cs-row" id="cs-dev" style="margin-top:1rem">
             <input class="field-input" id="cs-d-serial" placeholder="序號" aria-label="序號" autocomplete="off" required>
             <input class="field-input" id="cs-d-nick" placeholder="名稱，例如 2 號機" aria-label="頭盔名稱" maxlength="30">
@@ -192,17 +213,27 @@
     $('page-result').after(page);
 
     $('cs-c-end').value = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-    $('cs-back').onclick = () => goBack();
+    $('cs-back').onclick = () => showPage(account ? 'menu' : 'entry');
     $('cs-close').onclick = () => { call('logout').catch(() => {}); close(); };
     form('cs-login', () => call('login', { code: val('cs-l-code'), password: $('cs-l-pw').value }));
     form('cs-create', async () => {
       await call('create', { name: val('cs-c-name'), end_date: val('cs-c-end'), serial_code: val('cs-c-serial'), nickname: val('cs-c-nick'), password: $('cs-c-pw').value });
+      account?.courses.unshift({ code: course.code, name: course.name, end_date: course.end_date, ended: false });
       return `課程已建立。課程代碼是 ${course.code}，下次開啟時要用。`;
     });
     form('cs-dev', () => call('add_device', { serial_code: val('cs-d-serial'), nickname: val('cs-d-nick') }), true);
     form('cs-late', () => call('add_entries', { entries: [{ code: val('cs-a-code'), name: val('cs-a-name'), employee_no: val('cs-a-emp') }] }), true);
     form('cs-set', () => call('update', { name: val('cs-s-name'), end_date: val('cs-s-end'), join_open: course.join_open }));
     click('cs-toggle', () => call('update', { name: course.name, end_date: course.end_date, join_open: !course.join_open }));
+    click('cs-cur-all', () => call('set_current', { on: $('cs-cur-all').dataset.on === '1' }));
+    $('cs-mine').onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      $('cs-l-code').value = b.dataset.code;
+      render();
+      $('cs-l-pw').focus();
+    };
+    $('cs-l-code').oninput = () => render();
     click('cs-import', async () => {
       const rows = parse($('cs-text').value);
       if (!rows.length) throw new Error('請先輸入名單');
@@ -235,13 +266,14 @@
       }
       await call('delete');
       forget(course.code);
+      if (account) account.courses = account.courses.filter(c => c.code !== course.code);
       close();
       return '課程和名單已刪除，成績紀錄不受影響';
     });
     $('page-course').addEventListener('click', e => {
       const b = e.target.closest('button[data-do]');
       if (b?.dataset.do === 'records') run(b, () => showRecords(b.dataset.code));
-      else if (b) run(b, () => call(b.dataset.do, { id: +b.dataset.id }));
+      else if (b) run(b, () => call(b.dataset.do, { id: +b.dataset.id, on: b.dataset.on === '1' }));
     });
 
     session = sessionStorage.getItem(KEY);
@@ -291,15 +323,26 @@
     clearLog();
     const who = code && course.entries.find(e => e.code === code);
     await window.curveLoadIndex?.([...new Set(data.records.map(r => r.user))]);
+    resultFrom = 'course';
     await analyzeRecords(data.records, course.code, who ? who.name : course.name, who ? '所有課程' : '整門課程');
   }
 
+  const CURRENT = {
+    this: '<span class="badge badge-pass">使用這門課程</span>',
+    other: '<span style="color:var(--warn)">正在用另一門課程，不會顯示這份名單</span>',
+    all: '<span style="color:#94a3b8">顯示所有課程</span>',
+  };
   const STATUS = { waiting: ['等候中', 'badge-neutral'], testing: ['測驗中', 'badge-pass'], done: ['已完成', 'badge-pass'] };
   function render() {
     if (!$('page-course')) return;
     $('cs-gate').hidden = !!course;
     $('cs-body').hidden = $('cs-close').hidden = !course;
     $('cs-recent').innerHTML = recent().map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('');
+    const mine = account?.courses || [];
+    $('cs-mine').hidden = !mine.length;
+    const code = val('cs-l-code').toUpperCase();
+    $('cs-mine').innerHTML = mine.map(c => `<button type="button" class="cs-btn" data-code="${esc(c.code)}" aria-pressed="${c.code === code}">
+      ${esc(c.name)}<span>${c.ended ? '已結束' : `到 ${esc(c.end_date)}`}</span></button>`).join('');
     if (!course) { $('cs-meta').innerHTML = ''; return; }
 
     $('cs-meta').innerHTML = `
@@ -320,11 +363,17 @@
       : '現場登記已暫停，掃描後無法填寫。';
     $('cs-toggle').textContent = course.join_open ? '暫停登記' : '開放登記';
 
-    $('cs-devices').innerHTML = course.devices.map(d => `<tr>
-      <td>${esc(d.nickname)}</td><td class="cs-code">${esc(d.serial)}</td>
-      <td>${d.linked ? '已連結' : '<span style="color:var(--warn)">尚未連結：請先在頭盔登入這組序號，再按「重新連結」</span>'}</td>
-      <td class="act"><button class="cs-btn" data-do="relink_device" data-id="${d.id}">重新連結</button><button class="cs-btn danger" data-do="delete_device" data-id="${d.id}">移除</button></td>
-    </tr>`).join('') || '<tr><td>還沒有頭盔，請在下方加入。</td></tr>';
+    $('cs-devices').innerHTML = course.devices.map(d => `<tr><td class="cs-dev">
+      <div class="cs-row"><b>${esc(d.nickname)}</b><span class="cs-code">${esc(d.serial)}</span>${CURRENT[d.current]}</div>
+      ${d.linked ? '' : '<p style="color:var(--warn);margin:.4rem 0 0">尚未連結：請先在頭盔登入這組序號，再按「重新連結」</p>'}
+      <div class="cs-row"><button class="cs-btn" data-do="set_current" data-on="${d.current === 'this' ? 0 : 1}" data-id="${d.id}">${d.current === 'this' ? '取消指定' : '改用這門課程'}</button><button class="cs-btn" data-do="relink_device" data-id="${d.id}">重新連結</button><button class="cs-btn danger" data-do="delete_device" data-id="${d.id}">移除</button></div>
+    </td></tr>`).join('') || '<tr><td>還沒有頭盔，請在下方加入。</td></tr>';
+
+    const allThis = course.devices.every(d => d.current === 'this');
+    $('cs-cur-all').hidden = course.devices.length < 2;
+    $('cs-cur-all').dataset.on = allThis ? 0 : 1;
+    $('cs-cur-all').textContent = allThis ? '全部取消指定' : '全部頭盔改用這門課程';
+    $('cs-cur-hint').textContent = '同一天有好幾場時，在換場前按「改用這門課程」，頭盔就只顯示這一場的名單。沒有指定時，會顯示所有進行中課程的名單。';
 
     const nick = Object.fromEntries(course.devices.map(d => [d.id, d.nickname]));
     $('cs-count').textContent = `${course.entries.length} 人`;

@@ -30,6 +30,11 @@ try {
     }
 
     if ($action === 'list') {
+        // 有選定課程時只顯示那一門。claim / release 不受影響，切換前已經叫出的名單仍可使用
+        if ($current = courseCurrent($pdo, $serial)) {
+            $needLink = !isset($rows[$current]);
+            $rows     = array_intersect_key($rows, [$current => 1]);
+        }
         $stale = courseNow(-COURSE_CLAIM_SEC);
         $list  = [];
         foreach ($rows as $cid => $r) {

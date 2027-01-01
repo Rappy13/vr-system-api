@@ -230,7 +230,7 @@ function courseLinkRecords(PDO $pdo, int $courseId, string $code): int {
     }
     if (!$licenses) return 0;
     $in   = implode(',', array_fill(0, count($licenses), '?'));
-    $stmt = $pdo->prepare("SELECT objectId FROM VR_Player_Record WHERE player_id = ? AND fake_time >= ? AND user IN ({$in})");
+    $stmt = $pdo->prepare("SELECT objectId FROM VR_Player_Record WHERE CAST(player_id AS BINARY) = CAST(? AS BINARY) AND fake_time >= ? AND user IN ({$in})");
     $stmt->execute(array_merge([$code, courseToday(-30)], $licenses));
     $link = $pdo->prepare('INSERT IGNORE INTO CourseRecord (record_id, course_id) VALUES (?,?)');
     $n = 0;

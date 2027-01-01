@@ -184,7 +184,7 @@ try {
                 $stmt = $pdo->prepare('SELECT 1 FROM CourseEntry WHERE course_id = ? AND code = ?');
                 $stmt->execute([$id, $code]);
                 if (!$stmt->fetchColumn()) sendResponse(false, '名單裡沒有這位測驗者', null, 404);
-                $extra = ' AND player_id = ?';
+                $extra = ' AND CAST(player_id AS BINARY) = CAST(? AS BINARY)'; // 代碼要分大小寫
             }
             $stmt = $pdo->prepare('SELECT cr.record_id, c.name FROM CourseRecord cr JOIN Course c ON c.id = cr.course_id
                                    JOIN Course me ON me.id = ? AND ' . ($code === '' ? 'me.id = c.id' : 'me.customer = c.customer') . '
@@ -267,7 +267,7 @@ try {
             $stmt->execute([$id]);
             $pdo->beginTransaction();
             foreach (array_chunk($stmt->fetchAll(PDO::FETCH_COLUMN), 500) as $ids) {
-                $stmt = $pdo->prepare('SELECT objectId FROM VR_Player_Record WHERE player_id = ? AND objectId IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+                $stmt = $pdo->prepare('SELECT objectId FROM VR_Player_Record WHERE CAST(player_id AS BINARY) = CAST(? AS BINARY) AND objectId IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
                 $stmt->execute(array_merge([$code], $ids));
                 $free = $pdo->prepare('DELETE FROM CourseRecord WHERE record_id = ? AND course_id = ?');
                 foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $rid) $free->execute([$rid, $id]);

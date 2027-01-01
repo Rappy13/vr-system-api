@@ -1,7 +1,6 @@
 <?php
 // curve_lib.php - 噴灑過程曲線的共用函式
-// 預設關閉。由管理員在 license.html 的「曲線紀錄」開關，立即生效，不用更新 APP。
-// 關閉時：頭盔不會上傳曲線，查詢網頁不顯示曲線，其他功能和原本完全相同。已存的曲線會保留。
+// 要不要上傳由 APP 決定（CurveUploadFeature）。有曲線的紀錄，查詢網頁才會顯示「曲線圖」。
 require_once __DIR__ . '/config.php';
 
 const CURVE_MAX_BODY   = 65536;
@@ -12,20 +11,8 @@ const CURVE_FLAGS   = ['aim_ok', 'gap'];
 const CURVE_SUMMARY = ['spray_time', 'used_percent', 'mean_distance', 'mean_frequency', 'mean_amplitude',
                        'mean_arm', 'mean_aim', 'base_percent', 'remark'];
 
-/** 任何錯誤（包含資料表還沒建立）都當作關閉，不影響成績上傳。 */
-function curveEnabled(PDO $pdo): bool {
-    try {
-        return $pdo->query("SELECT value FROM AppSetting WHERE name = 'curve_record'")->fetchColumn() === 'on';
-    } catch (Throwable $e) {
-        return false;
-    }
-}
-
-function curveSetEnabled(PDO $pdo, bool $on): void {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS AppSetting (
-        name VARCHAR(64) NOT NULL PRIMARY KEY,
-        value VARCHAR(255) NOT NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+/** 資料表在第一次收到曲線時才建立；查詢時還沒有資料表，就當作沒有曲線。 */
+function curveCreateTable(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS VR_Record_Curve (
         record_id VARCHAR(40) NOT NULL,
         round_index SMALLINT UNSIGNED NOT NULL,
@@ -33,7 +20,10 @@ function curveSetEnabled(PDO $pdo, bool $on): void {
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (record_id, round_index)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    $pdo->prepare("REPLACE INTO AppSetting (name, value) VALUES ('curve_record', ?)")->execute([$on ? 'on' : 'off']);
+}
+
+function curveTableExists(PDO $pdo): bool {
+    return (bool)$pdo->query("SHOW TABLES LIKE 'VR_Record_Curve'")->fetchColumn();
 }
 
 /** 只留下認得的欄位；格式不對回傳 null。 */

@@ -8,10 +8,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') sendResponse(false, 'Method not allowe
 
 try {
     $pdo = getDBConnection();
-    if (!curveEnabled($pdo)) sendResponse(true, 'Off', ['enabled' => false]);
     $user   = $_GET['user'] ?? '';
     $record = $_GET['record'] ?? '';
     if (!is_string($user) || $user === '' || !is_string($record)) sendResponse(false, 'Unauthorized', null, 401);
+
+    if (!curveTableExists($pdo)) sendResponse(true, 'OK', $record === '' ? ['rounds' => (object)[]] : ['curves' => (object)[]]);
 
     if ($record === '') {
         // 不用 JOIN：兩張表的文字定序可能不同
@@ -24,7 +25,7 @@ try {
             $q->execute($ids);
             foreach ($q->fetchAll() as $r) $rounds[$r['record_id']][] = (int)$r['round_index'];
         }
-        sendResponse(true, 'OK', ['enabled' => true, 'rounds' => (object)$rounds]);
+        sendResponse(true, 'OK', ['rounds' => (object)$rounds]);
     }
 
     $stmt = $pdo->prepare('SELECT objectId FROM VR_Player_Record WHERE objectId = ? AND user = ?');
@@ -34,7 +35,7 @@ try {
     $stmt->execute([$record]);
     $curves = [];
     foreach ($stmt->fetchAll() as $r) $curves[(int)$r['round_index']] = json_decode($r['curve'], true);
-    sendResponse(true, 'OK', ['enabled' => true, 'curves' => (object)$curves]);
+    sendResponse(true, 'OK', ['curves' => (object)$curves]);
 } catch (Throwable $e) {
     error_log('load_vr_curve: ' . $e->getMessage());
     sendResponse(false, 'Server error', null, 500);

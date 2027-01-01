@@ -8,8 +8,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') sendResponse(false, 'Method not allow
 
 try {
     $pdo = getDBConnection();
-    if (!curveEnabled($pdo)) sendResponse(false, 'Not found', null, 404);
-
     $raw = file_get_contents('php://input', false, null, 0, CURVE_MAX_BODY + 1);
     if (strlen($raw) > CURVE_MAX_BODY) sendResponse(false, 'Too large', null, 413);
     $in = json_decode($raw, true);
@@ -35,6 +33,7 @@ try {
     $rec = $stmt->fetch();
     if (!$rec || !$owner || $rec['user'] !== $owner) sendResponse(false, 'Record not found', null, 404);
 
+    curveCreateTable($pdo);
     $stmt = $pdo->prepare('INSERT IGNORE INTO VR_Record_Curve (record_id, round_index, curve) VALUES (?, ?, ?)');
     $stmt->execute([$rec['objectId'], $round, json_encode($curve, JSON_PRESERVE_ZERO_FRACTION)]);
     $new = $stmt->rowCount() > 0;

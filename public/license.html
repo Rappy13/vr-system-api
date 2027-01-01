@@ -184,7 +184,6 @@ tr.device-panel.open .device-panel-inner{display:block}
       歡迎，<strong id="topbar-username">—</strong>
       <span id="topbar-alloc" style="font-size:.75rem;color:var(--muted);background:var(--panel);border:1px solid var(--border);padding:.2rem .65rem;border-radius:4px"></span>
       <button class="btn-topbar" id="btn-user-mgmt" style="display:none" onclick="openUserModal()">👥 使用者管理</button>
-      <button class="btn-topbar" id="btn-curve" style="display:none" onclick="toggleCurve()"></button>
       <a class="btn-topbar" href="https://rappy13.github.io/vr-system-api/public/license_manual.html" target="_blank" rel="noopener">📖 使用教學</a>
       <button class="btn-topbar" onclick="openPwdModal()">⚙ 帳號設定</button>
       <button class="btn-topbar logout" onclick="doLogout()">登出</button>
@@ -293,7 +292,6 @@ window.addEventListener('load', () => {
     updateAllocDisplay();
     showPage('dash');
     loadLicenses();
-    loadCurve();
   }
 });
 document.addEventListener('keydown', e => {
@@ -367,7 +365,7 @@ async function doLogin() {
       currentUser = uname;
       document.getElementById('topbar-username').textContent = currentUser;
       updateAllocDisplay();
-      showPage('dash'); loadLicenses(); loadCurve();
+      showPage('dash'); loadLicenses();
     } else { showErr(errEl, res.message || '登入失敗'); }
   } catch (e) { showErr(errEl, '連線失敗，請稍後再試'); }
   finally { btn.disabled = false; btn.innerHTML = '登入'; }
@@ -701,30 +699,6 @@ async function toggleLicense(objectId, active) {
     if (res.success) { toast(active ? '✔ 已啟用授權' : '✔ 已停用授權', 'ok'); await loadLicenses(); }
     else { toast('操作失敗：' + (res.message || ''), 'err'); hideLoading(); }
   } catch (e) { toast('連線失敗', 'err'); hideLoading(); }
-}
-
-// ── 曲線紀錄開關（僅管理員）────────────────────────────────────
-let curveOn = false;
-function showCurve(res) {
-  const btn = document.getElementById('btn-curve');
-  btn.style.display = currentRole === 'admin' && res?.success ? '' : 'none';
-  curveOn = !!res?.data?.enabled;
-  btn.textContent = `📈 曲線紀錄：${curveOn ? '開' : '關'}`;
-}
-async function loadCurve() {
-  showCurve(null);
-  if (currentRole !== 'admin') return;
-  try { showCurve(await apiGet(`${BASE}/api/curve_setting.php`)); } catch (e) { /* 後台沒有這個功能 */ }
-}
-async function toggleCurve() {
-  const on = !curveOn;
-  if (!confirm(on ? '開啟後，支援的新版 APP 會在成績上傳後另外送出曲線圖資料。要開啟嗎？'
-                  : '關閉後，頭盔不再上傳曲線，查詢網頁也不顯示曲線。已存的曲線會保留。要關閉嗎？')) return;
-  try {
-    const res = await apiPost(`${BASE}/api/curve_setting.php`, { enabled: on });
-    if (!res.success) { toast('操作失敗：' + (res.message || ''), 'err'); return; }
-    showCurve(res); toast(`曲線紀錄已${curveOn ? '開啟' : '關閉'}`);
-  } catch (e) { toast('連線失敗', 'err'); }
 }
 
 // ── Account settings modal ────────────────────────────────────

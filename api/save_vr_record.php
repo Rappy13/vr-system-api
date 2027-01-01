@@ -4,7 +4,6 @@
 require_once 'config.php';
 require_once __DIR__ . '/record_auth.php';
 require_once __DIR__ . '/course_lib.php';
-require_once __DIR__ . '/curve_lib.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse(false, 'Method not allowed', null, 405);
@@ -76,9 +75,8 @@ try {
         ]);
         
         courseRecordSaved($conn, $objectId, $player_id, $user, $input['course_entry'] ?? null); // 課程名單（預設關閉）
-        $data = ['objectId' => $objectId];
-        if (curveEnabled($conn)) $data['curve'] = true; // 請頭盔接著送曲線（預設關閉）
-        sendResponse(true, 'VR Player Record created successfully', $data, 201);
+        // curve：告訴新版 APP 可以接著送曲線，舊版 APP 會忽略
+        sendResponse(true, 'VR Player Record created successfully', ['objectId' => $objectId, 'curve' => true], 201);
     } else {
         // 更新記錄
         $sql = "UPDATE VR_Player_Record SET 

@@ -1,5 +1,5 @@
 // curve.js - 紀錄查詢網頁的「噴灑過程」曲線圖
-// 後台沒有開啟曲線紀錄、或讀取失敗時什麼都不做，頁面和原本相同。使用 record.html 的 BASE、esc。
+// 有曲線的紀錄才顯示按鈕；沒有曲線或讀取失敗時，頁面和原本相同。使用 record.html 的 BASE、esc。
 (() => {
   let owner = '', index = {};
   const cache = new Map();
@@ -13,7 +13,7 @@
   const get = async q => {
     const r = await fetch(`${BASE}/api/load_vr_curve.php?${new URLSearchParams(q)}`);
     const j = await r.json();
-    return j.success && j.data?.enabled ? j.data : null;
+    return j.success ? j.data : null;
   };
 
   window.curveLoadIndex = async user => {

@@ -53,6 +53,7 @@
       .cs-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; min-width: 0; }
       .cs-wide { grid-column: 1 / -1; }
       .cs-card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; }
+      .cs-sub { font-size: .9rem; font-weight: 600; margin: 1.5rem 0 .6rem; }
       .cs-card p { color: #94a3b8; font-size: .85rem; line-height: 1.7; margin-bottom: .75rem; }
       .cs-card .field-group { margin-bottom: 1rem; }
       .cs-card .field-label { color: #94a3b8; }
@@ -80,6 +81,7 @@
       .cs-qr svg { width: 100%; height: 100%; display: block; }
       .cs-code { font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 1px; color: var(--accent); }
       .cs-msg { min-height: 1.4rem; font-size: .88rem; padding: 0 1.5rem; max-width: 1080px; width: 100%; margin: 1rem auto 0; color: var(--success); }
+      .cs-msg:not(:empty) { position: sticky; top: .75rem; z-index: 5; width: calc(100% - 3rem); max-width: calc(1080px - 3rem); padding: .6rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
       .cs-msg.err { color: #fca5a5; }
       textarea.field-input { min-height: 7rem; resize: vertical; }
       #page-course [hidden] { display: none !important; }
@@ -197,13 +199,14 @@
           <div class="cs-scroll"><table>
             <thead><tr><th>代碼</th><th>姓名</th><th>員工編號</th><th>狀態</th><th></th></tr></thead>
             <tbody id="cs-entries"></tbody></table></div>
-          <form class="cs-row" id="cs-late" style="margin-top:1rem">
-            <span style="font-size:.85rem;color:#94a3b8">用現有代碼加入：舊生沿用上次的代碼，或替先測驗的人補登姓名</span>
-            <input class="field-input" id="cs-a-code" placeholder="學員代碼" aria-label="學員代碼" maxlength="20" required>
-            <input class="field-input" id="cs-a-name" placeholder="姓名" aria-label="姓名" maxlength="40" required>
-            <input class="field-input" id="cs-a-emp" placeholder="員工編號（選填）" aria-label="員工編號" maxlength="30">
-            <button class="cs-btn">加入</button>
+          <h3 class="cs-sub">新增學員</h3>
+          <form class="cs-row" id="cs-late">
+            <input class="field-input" id="cs-a-name" placeholder="姓名" aria-label="姓名" maxlength="40" autocomplete="off" required>
+            <input class="field-input" id="cs-a-emp" placeholder="員工編號（選填）" aria-label="員工編號（選填）" maxlength="30" autocomplete="off">
+            <input class="field-input" id="cs-a-code" placeholder="現有代碼（選填）" aria-label="現有代碼（選填）" maxlength="20" autocomplete="off">
+            <button class="cs-btn">新增</button>
           </form>
+          <p style="margin:.75rem 0 0">代碼留空會自動產生。舊生要沿用上次的代碼，或替已經先測驗的人補上姓名時，才需要填現有代碼。</p>
         </section>
         <section class="cs-card cs-wide">
           <h2>課程設定</h2>
@@ -242,7 +245,13 @@
     }, true);
     $('cs-d-serial').oninput = () => { $('cs-d-list').hidden = true; };
     $('cs-d-own').onchange = () => typed();
-    form('cs-late', () => call('add_entries', { entries: [{ code: val('cs-a-code'), name: val('cs-a-name'), employee_no: val('cs-a-emp') }] }), true);
+    form('cs-late', async () => {
+      const name = val('cs-a-name'), before = new Set(course.entries.map(e => e.id));
+      await call('add_entries', { entries: [{ code: val('cs-a-code'), name, employee_no: val('cs-a-emp') }] });
+      const added = course.entries.find(e => !before.has(e.id));
+      $('cs-a-name').focus(); // 方便接著輸入下一位
+      return added ? `已新增 ${name}，代碼是 ${added.code}` : `${name} 已經在名單裡`;
+    }, true);
     form('cs-set', () => call('update', { name: val('cs-s-name'), end_date: val('cs-s-end'), join_open: course.join_open }));
     click('cs-toggle', () => call('update', { name: course.name, end_date: course.end_date, join_open: !course.join_open }));
     click('cs-cur-all', () => call('set_current', { on: $('cs-cur-all').dataset.on === '1' }));

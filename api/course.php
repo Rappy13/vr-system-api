@@ -258,8 +258,22 @@ try {
                 ->execute([$rowId, $id]);
             break;
 
-        case 'delete_entry':
+        case 'delete_entry': // 成績也離開這門課程，回到「未登記的成績」，歸錯課程時才能改歸到另一門
+            $stmt = $pdo->prepare('SELECT code FROM CourseEntry WHERE id = ? AND course_id = ?');
+            $stmt->execute([$rowId, $id]);
+            $code = $stmt->fetchColumn();
+            if ($code === false) break;
+            $stmt = $pdo->prepare('SELECT record_id FROM CourseRecord WHERE course_id = ?');
+            $stmt->execute([$id]);
+            $pdo->beginTransaction();
+            foreach (array_chunk($stmt->fetchAll(PDO::FETCH_COLUMN), 500) as $ids) {
+                $stmt = $pdo->prepare('SELECT objectId FROM VR_Player_Record WHERE player_id = ? AND objectId IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+                $stmt->execute(array_merge([$code], $ids));
+                $free = $pdo->prepare('DELETE FROM CourseRecord WHERE record_id = ? AND course_id = ?');
+                foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $rid) $free->execute([$rid, $id]);
+            }
             $pdo->prepare('DELETE FROM CourseEntry WHERE id = ? AND course_id = ?')->execute([$rowId, $id]);
+            $pdo->commit();
             break;
 
         case 'add_device':

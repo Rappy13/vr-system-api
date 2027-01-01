@@ -442,7 +442,7 @@
     const list = course.unclaimed, box = $('cs-un-list');
     $('cs-un').hidden = !list.length;
     $('cs-un-count').textContent = `${course.unclaimed_total} 人`;
-    $('cs-un-hint').textContent = `只列出從建立課程當天到 ${course.end_date}、用這門課程的頭盔測的成績。同一天有別的課程時，也可能是別場的人，請看時間確認。`
+    $('cs-un-hint').textContent = `只列出從建立課程當天到 ${course.end_date}、用這門課程的頭盔測的成績。同一天有別的課程時，也可能是別場的人，請看時間確認。歸錯時，從名單刪除那個人，成績就會回到這裡。`
       + (course.unclaimed_total > list.length ? `這裡先顯示最新的 ${list.length} 人。` : '');
     const html = list.map(u => `<form class="cs-un" data-code="${attr(u.code)}" data-name="${attr(u.name)}">
       <div><b class="cs-code">${esc(u.code)}</b><b>${esc(span(u.first, u.last))}</b><span>${esc(u.devices.join('、'))}</span><span>${esc(u.scenes.map(s => SCENE_LIST[s] ?? `場景 ${s}`).join('、'))}</span><span>${u.count} 筆</span></div>

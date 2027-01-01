@@ -290,6 +290,7 @@
     say('成績分析中，請稍候…');
     clearLog();
     const who = code && course.entries.find(e => e.code === code);
+    await window.curveLoadIndex?.([...new Set(data.records.map(r => r.user))]);
     await analyzeRecords(data.records, course.code, who ? who.name : course.name, who ? '所有課程' : '整門課程');
   }
 

@@ -1,7 +1,7 @@
 // curve.js - 紀錄查詢網頁的「噴灑過程」曲線圖
 // 有曲線的紀錄才顯示按鈕；沒有曲線或讀取失敗時，頁面和原本相同。使用 record.html 的 BASE、esc。
 (() => {
-  let owner = '', index = {};
+  let owner = {}, index = {}; // 紀錄 → 授權、紀錄 → 有曲線的局
   const cache = new Map();
   const $ = (tag, attrs = {}, ...kids) => {
     const svg = ['svg', 'path', 'line', 'rect', 'text', 'circle'].includes(tag);
@@ -16,9 +16,15 @@
     return j.success ? j.data : null;
   };
 
-  window.curveLoadIndex = async user => {
-    owner = user; index = {}; cache.clear();
-    try { index = (await get({ user }))?.rounds ?? {}; } catch { /* 沒有曲線功能 */ }
+  // 一般查詢只有一個授權；一門課程可能有好幾台頭盔，就傳入多個
+  window.curveLoadIndex = async users => {
+    owner = {}; index = {}; cache.clear();
+    await Promise.all([users].flat().map(async user => {
+      try {
+        const rounds = (await get({ user }))?.rounds ?? {};
+        for (const id in rounds) { owner[id] = user; index[id] = rounds[id]; }
+      } catch { /* 沒有曲線功能 */ }
+    }));
   };
   window.curveButton = r => index[r.record_id]?.includes(r.round)
     ? `<button class="curve-btn" data-rec="${esc(r.record_id)}" data-round="${r.round}">曲線圖</button>` : '';
@@ -135,7 +141,7 @@
     try {
       const id = b.dataset.rec;
       if (!cache.has(id)) {
-        const d = await get({ user: owner, record: id });
+        const d = await get({ user: owner[id], record: id });
         if (!d) throw new Error();
         cache.set(id, d.curves);
       }

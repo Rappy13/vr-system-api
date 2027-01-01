@@ -86,6 +86,9 @@
       .cs-card td.cs-dev { white-space: normal; padding: .8rem 0; }
       .cs-dev .cs-row + .cs-row, .cs-dev p + .cs-row { margin-top: .6rem; }
       .cs-dev .cs-btn { padding: .35rem .65rem; }
+      .cs-un { padding: .9rem 0; border-top: 1px solid var(--border); }
+      .cs-un > div { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin-bottom: .6rem; font-size: .88rem; }
+      .cs-un span { color: #94a3b8; }
       .cs-qr { background: #fff; border-radius: 8px; padding: 12px; width: 200px; height: 200px; flex: none; }
       .cs-qr svg { width: 100%; height: 100%; display: block; }
       .cs-code { font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 1px; color: var(--accent); }
@@ -218,6 +221,12 @@
           </form>
           <p style="margin:.75rem 0 0">代碼留空會自動產生。舊生要沿用上次的代碼，或替已經先測驗的人補上姓名時，才需要填現有代碼。</p>
         </section>
+        <section class="cs-card cs-wide" id="cs-un">
+          <h2>未登記的成績 <span id="cs-un-count" style="color:#94a3b8;font-weight:400"></span></h2>
+          <p>這些人沒有在頭盔上選名字就測驗了。填上姓名，成績就會歸進這門課程。</p>
+          <div id="cs-un-list"></div>
+          <p id="cs-un-hint" style="margin:.75rem 0 0"></p>
+        </section>
         <section class="cs-card cs-wide">
           <h2>課程設定</h2>
           <form class="cs-row" id="cs-set">
@@ -282,6 +291,14 @@
       $('cs-a-name').focus(); // 方便接著輸入下一位
       return added ? `已新增 ${name}，代碼是 ${added.code}` : `${name} 已經在名單裡`;
     }, true);
+    $('cs-un-list').onsubmit = e => {
+      e.preventDefault();
+      const f = e.target, code = f.dataset.code, name = f.dataset.name || f.elements.name.value.trim();
+      run(f.querySelector('button'), async () => {
+        await call('claim_records', { code, name, employee_no: f.elements.emp?.value.trim() || '' });
+        return `已把 ${code} 的成績歸給 ${name}`;
+      });
+    };
     form('cs-set', () => call('update', { name: val('cs-s-name'), end_date: val('cs-s-end'), join_open: course.join_open }));
     click('cs-toggle', () => call('update', { name: course.name, end_date: course.end_date, join_open: !course.join_open }));
     click('cs-cur-all', () => call('set_current', { on: $('cs-cur-all').dataset.on === '1' }));
@@ -419,6 +436,33 @@
     await analyzeRecords(data.records, course.code, who ? who.name : course.name, who ? '所有課程' : '整門課程');
   }
 
+  const attr = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // 代碼來自頭盔，放進屬性前連引號一起處理
+  const span = (a, b) => a === b ? a.slice(0, 16) : `${a.slice(0, 16)} ～ ${b.slice(0, 10) === a.slice(0, 10) ? b.slice(11, 16) : b.slice(0, 16)}`;
+  function renderUnclaimed() {
+    const list = course.unclaimed, box = $('cs-un-list');
+    $('cs-un').hidden = !list.length;
+    $('cs-un-count').textContent = `${course.unclaimed_total} 人`;
+    $('cs-un-hint').textContent = `只列出從建立課程當天到 ${course.end_date}、用這門課程的頭盔測的成績。同一天有別的課程時，也可能是別場的人，請看時間確認。`
+      + (course.unclaimed_total > list.length ? `這裡先顯示最新的 ${list.length} 人。` : '');
+    const html = list.map(u => `<form class="cs-un" data-code="${attr(u.code)}" data-name="${attr(u.name)}">
+      <div><b class="cs-code">${esc(u.code)}</b><b>${esc(span(u.first, u.last))}</b><span>${esc(u.devices.join('、'))}</span><span>${esc(u.scenes.map(s => SCENE_LIST[s] ?? `場景 ${s}`).join('、'))}</span><span>${u.count} 筆</span></div>
+      <div class="cs-row" style="margin:0">${u.name ? `<button class="cs-btn">歸給名單裡的 ${esc(u.name)}</button>` : `
+        <input class="field-input" name="name" placeholder="姓名" aria-label="${attr(u.code)} 的姓名" maxlength="40" autocomplete="off" required>
+        <input class="field-input" name="emp" placeholder="員工編號（選填）" aria-label="${attr(u.code)} 的員工編號" maxlength="30" autocomplete="off">
+        <button class="cs-btn">歸進課程</button>`}</div></form>`).join('');
+    if (box.dataset.now === html) return;
+    // 有新成績進來時，保留其他列正在輸入的內容
+    const key = i => `${i.form.dataset.code}|${i.name}`, typed = {}, at = document.activeElement;
+    const focus = box.contains(at) && at.form && at.name ? [key(at), at.selectionStart] : null;
+    box.querySelectorAll('input').forEach(i => { typed[key(i)] = i.value; });
+    box.innerHTML = html;
+    box.dataset.now = html;
+    box.querySelectorAll('input').forEach(i => {
+      i.value = typed[key(i)] || '';
+      if (focus && focus[0] === key(i)) { i.focus({ preventScroll: true }); i.setSelectionRange(focus[1], focus[1]); }
+    });
+  }
+
   const CURRENT = {
     this: '<span class="badge badge-pass">使用這門課程</span>',
     other: '<span style="color:var(--warn)">正在用另一門課程，不會顯示這份名單</span>',
@@ -495,6 +539,7 @@
     }).join('') || '<tr><td colspan="5">還沒有人。可以匯入名單，或讓測驗者掃描 QR code 登記。</td></tr>';
 
     // 正在輸入時不要蓋掉
+    renderUnclaimed();
     if (!$('cs-set').contains(document.activeElement)) {
       $('cs-s-name').value = course.name;
       $('cs-s-end').value = course.end_date;

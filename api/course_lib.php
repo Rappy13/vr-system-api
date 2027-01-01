@@ -181,7 +181,7 @@ function courseFindPerson(PDO $pdo, int $courseId, string $where, array $params)
  * - 沒有員工編號：同名也當成不同人（可能真的是兩個人）。要沿用就由教官填舊代碼。
  * - 有給代碼：其他課程用過就是舊生，加入等候；沒用過但已有成績，就是補登先測完的人。
  */
-function courseAddEntry(PDO $pdo, int $courseId, string $name, string $emp, string $source, string $code = ''): string {
+function courseAddEntry(PDO $pdo, int $courseId, string $name, string $emp, string $source, string $code = '', bool $link = true): string {
     if ($code === '') {
         $stmt = $pdo->prepare('SELECT code FROM CourseEntry WHERE course_id = ? AND name = ? AND employee_no = ? LIMIT 1');
         $stmt->execute([$courseId, $name, $emp]);
@@ -200,7 +200,7 @@ function courseAddEntry(PDO $pdo, int $courseId, string $name, string $emp, stri
         $old = courseFindPerson($pdo, $courseId, 'e.code = ?', [$code]);
         if ($old && $old['name'] !== $name) sendResponse(false, "代碼 {$code} 和姓名不符，請確認", null, 409);
         if (preg_match('/["\'<>&]/', $code)) sendResponse(false, '代碼格式錯誤', null, 400);
-        if (!$old && courseLinkRecords($pdo, $courseId, $code)) $status = 'done';
+        if ($link && !$old && courseLinkRecords($pdo, $courseId, $code)) $status = 'done';
     }
     if ($code !== '') {
         $stmt = $pdo->prepare('SELECT 1 FROM CourseEntry WHERE course_id = ? AND code = ?');
@@ -239,6 +239,62 @@ function courseLinkRecords(PDO $pdo, int $courseId, string $code): int {
         $n += $link->rowCount();
     }
     return $n;
+}
+
+/**
+ * 未登記的成績：這門課程的頭盔上，有成績但名單裡沒有這個代碼的人，新的在前。
+ * 期間從建立課程當天到結束日期。已經歸到其他課程的不算；歸在這門課程、但人已從名單刪除的會再出現。
+ * 只給代碼、時間、場景，不給成績內容。帶 $code 就只看這個代碼。
+ */
+function courseUnclaimed(PDO $pdo, int $courseId, string $code = ''): array {
+    $stmt = $pdo->prepare('SELECT created_at, end_date FROM Course WHERE id = ?');
+    $stmt->execute([$courseId]);
+    $c    = $stmt->fetch();
+    $from = (new DateTime($c['created_at'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Taipei'))->format('Y-m-d');
+
+    $stmt = $pdo->prepare('SELECT serial_code, nickname FROM CourseDevice WHERE course_id = ?');
+    $stmt->execute([$courseId]);
+    $nick = [];
+    $byserial = $pdo->prepare('SELECT objectId FROM License WHERE serial_code = ?');
+    foreach ($stmt->fetchAll() as $d) {
+        $byserial->execute([$d['serial_code']]);
+        foreach ($byserial->fetchAll(PDO::FETCH_COLUMN) as $lic) $nick[$lic] = $d['nickname'];
+    }
+    if (!$nick) return [];
+    $users = array_map('strval', array_keys($nick));
+    $stmt  = $pdo->prepare('SELECT objectId, player_id, user, scene, fake_time FROM VR_Player_Record
+                            WHERE user IN (' . implode(',', array_fill(0, count($users), '?')) . ') AND fake_time >= ? AND fake_time <= ?'
+                           . ($code === '' ? '' : ' AND player_id = ?') . ' ORDER BY fake_time DESC LIMIT 5000');
+    $stmt->execute(array_merge($users, [$from, $c['end_date'] . ' 23:59:59'], $code === '' ? [] : [$code]));
+    $rows = $stmt->fetchAll();
+    if (!$rows) return [];
+
+    $owner = [];
+    foreach (array_chunk(array_column($rows, 'objectId'), 500) as $ids) {
+        $stmt = $pdo->prepare('SELECT record_id, course_id FROM CourseRecord WHERE record_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+        $stmt->execute($ids);
+        foreach ($stmt->fetchAll() as $r) $owner[$r['record_id']] = (int)$r['course_id'];
+    }
+    $stmt = $pdo->prepare('SELECT code, name FROM CourseEntry WHERE course_id = ?');
+    $stmt->execute([$courseId]);
+    $names = [];
+    foreach ($stmt->fetchAll() as $e) $names[(string)$e['code']] = $e['name'];
+
+    $out = [];
+    foreach ($rows as $r) {
+        $who = (string)$r['player_id'];
+        if (trim($who) === '') continue;
+        $own = $owner[$r['objectId']] ?? 0;
+        if ($own !== 0 && ($own !== $courseId || isset($names[$who]))) continue;
+        $g = &$out[$who];
+        $g ??= ['code' => $who, 'name' => $names[$who] ?? null, 'last' => $r['fake_time'], 'devices' => [], 'scenes' => [], 'records' => []];
+        $g['first']     = $r['fake_time'];
+        $g['devices'][] = $nick[$r['user']];
+        $g['scenes'][]  = (int)$r['scene'];
+        $g['records'][] = $r['objectId'];
+        unset($g);
+    }
+    return array_map(fn($g) => ['devices' => array_values(array_unique($g['devices'])), 'scenes' => array_values(array_unique($g['scenes']))] + $g, array_values($out));
 }
 
 /** 這台頭盔目前選定的課程；沒有選，或選的課程已經結束，就回傳 0。 */

@@ -95,6 +95,14 @@ function courseData(PDO $pdo, int $id): array {
         unset($e['claimed_at']);
         return $e;
     }, $stmt->fetchAll());
+
+    $un = courseUnclaimed($pdo, $id);
+    $c['unclaimed_total'] = count($un);
+    $c['unclaimed'] = array_map(function ($g) {
+        $g['count'] = count($g['records']);
+        unset($g['records']);
+        return $g;
+    }, array_slice($un, 0, 100));
     return $c;
 }
 
@@ -224,6 +232,24 @@ try {
                 $code = strtoupper(courseStr($r, 'code', 20));
                 courseAddEntry($pdo, $id, $name, courseStr($r, 'employee_no', 30), $code === '' ? 'import' : 'manual', $code);
             }
+            $pdo->commit();
+            break;
+
+        case 'claim_records': // 未登記的成績：填上姓名，加進名單並歸到這門課程
+            $code = is_string($in['code'] ?? null) ? $in['code'] : ''; // 照原樣比對，不轉大寫
+            $un   = $code === '' ? [] : array_values(array_filter(courseUnclaimed($pdo, $id, $code), fn($g) => $g['code'] === $code));
+            if (!$un) sendResponse(false, '這筆成績已經處理過，請重新整理', null, 404);
+            $pdo->beginTransaction();
+            if ($un[0]['name'] === null) {
+                $name = courseStr($in, 'name', 40);
+                if ($name === '') sendResponse(false, '請輸入姓名', null, 400);
+                if (mb_strlen($code) > 20) sendResponse(false, '代碼太長，無法加入名單', null, 400);
+                courseAddEntry($pdo, $id, $name, courseStr($in, 'employee_no', 30), 'manual', $code, false);
+            }
+            $link = $pdo->prepare('INSERT IGNORE INTO CourseRecord (record_id, course_id) VALUES (?,?)');
+            foreach ($un[0]['records'] as $rid) $link->execute([$rid, $id]);
+            $pdo->prepare("UPDATE CourseEntry SET status = 'done', claimed_at = NULL WHERE course_id = ? AND code = ? AND status = 'waiting'")
+                ->execute([$id, $code]);
             $pdo->commit();
             break;
 

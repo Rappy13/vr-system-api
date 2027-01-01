@@ -369,7 +369,7 @@
 const BASE = 'https://vr-system-api.onrender.com';
 let lastData = null;
 
-const today = new Date().toISOString().slice(0,10);
+const today = new Date().toLocaleDateString('sv-SE'); // 當地日期 YYYY-MM-DD
 document.getElementById('input-date').value      = today;
 document.getElementById('input-date-from').value = today;
 document.getElementById('input-date-to').value   = today;
@@ -494,6 +494,7 @@ async function doQuery() {
       return;
     }
     const displayName = licData.user_name?.trim() || licData.email?.trim() || serial;
+    await window.curveLoadIndex?.(objectId);
     await analyzeRecords(filtered, serial, displayName, dateLabel);
 
   } catch(e) {
@@ -591,6 +592,8 @@ async function analyzeRecords(filtered, serial, displayName, dateLabel) {
         results.push({
           // ── 優先用 gameData.now_time，沒有才用 fake_time ──
           date:            getDisplayTime(gameData, rec),
+          record_id:       rec.objectId,
+          round:           dataItems.length - 1 - j,
           player_id:       rec.player_id || '',
           course:          rec.course_name || '',
           scene:           sceneMap[sceneId] ?? `場景 ${sceneId}`,
@@ -781,7 +784,7 @@ function renderTable(resetFilter = true) {
       <td>${boolCell(r.is_success)}</td>
       <td style="font-family:'Rajdhani',sans-serif">${esc(r.kill_time)}</td>
       <td>${spCell(r.sp_wrong)}</td>
-      <td style="max-width:180px;white-space:normal;text-align:left;font-size:.78rem">${esc(r.other_details)}</td>
+      <td style="max-width:180px;white-space:normal;text-align:left;font-size:.78rem">${window.curveButton?.(r) || esc(r.other_details)}</td>
       <td>${ratingCell(r.rating)}</td>
     `;
     tbody.appendChild(tr);
@@ -965,5 +968,6 @@ function getPerfectRatingScenes9Plus(id, FireExtin_id, game_timer) {
 }
 </script>
 <script src="course.js"></script>
+<script src="curve.js"></script>
 </body>
 </html>

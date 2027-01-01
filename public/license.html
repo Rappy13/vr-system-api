@@ -144,6 +144,7 @@ tr.device-panel.open .device-panel-inner{display:block}
 .role-admin{background:rgba(200,75,49,.1);color:var(--accent)}
 .role-reseller{background:rgba(45,90,61,.1);color:var(--accent2)}
 .modal.wide{max-width:700px}
+@media(max-width:640px){.course-table th,.course-table td{padding:.55rem .4rem}}
 @media(max-width:640px){.login-wrap{grid-template-columns:1fr}.login-brand{display:none}.stats-row{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -184,6 +185,7 @@ tr.device-panel.open .device-panel-inner{display:block}
       歡迎，<strong id="topbar-username">—</strong>
       <span id="topbar-alloc" style="font-size:.75rem;color:var(--muted);background:var(--panel);border:1px solid var(--border);padding:.2rem .65rem;border-radius:4px"></span>
       <button class="btn-topbar" id="btn-user-mgmt" style="display:none" onclick="openUserModal()">👥 使用者管理</button>
+      <button class="btn-topbar" id="btn-course-pw" style="display:none" onclick="openCourseModal()">🔑 課程密碼</button>
       <a class="btn-topbar" href="https://rappy13.github.io/vr-system-api/public/license_manual.html" target="_blank" rel="noopener">📖 使用教學</a>
       <button class="btn-topbar" onclick="openPwdModal()">⚙ 帳號設定</button>
       <button class="btn-topbar logout" onclick="doLogout()">登出</button>
@@ -289,6 +291,7 @@ window.addEventListener('load', () => {
   if (authToken) {
     document.getElementById('topbar-username').textContent = currentUser;
     if (currentRole === 'admin') document.getElementById('btn-user-mgmt').style.display = '';
+    showCourseButton();
     updateAllocDisplay();
     showPage('dash');
     loadLicenses();
@@ -362,6 +365,7 @@ async function doLogin() {
       currentRole = res.data?.role || res.role || '';
       currentObjectId = res.data?.objectId || res.objectId || '';
       if (currentRole === 'admin') document.getElementById('btn-user-mgmt').style.display = '';
+      showCourseButton();
       currentUser = uname;
       document.getElementById('topbar-username').textContent = currentUser;
       updateAllocDisplay();
@@ -373,7 +377,9 @@ async function doLogin() {
 
 function doLogout() {
   sessionStorage.removeItem('vr_token'); sessionStorage.removeItem('vr_user'); sessionStorage.removeItem('vr_objectid'); sessionStorage.removeItem('vr_role'); sessionStorage.removeItem('vr_can_inf'); sessionStorage.removeItem('vr_alloc');
-  authToken = ''; currentUser = '';
+  authToken = ''; currentUser = ''; currentRole = '';
+  document.getElementById('btn-user-mgmt').style.display = 'none';
+  document.getElementById('btn-course-pw').style.display = 'none';
   document.getElementById('inp-user').value = '';
   document.getElementById('inp-pass').value = '';
   expandedPanels.clear();
@@ -883,7 +889,97 @@ async function saveCreateUser() {
   finally { btn.disabled = false; btn.innerHTML = '建立'; }
 }
 
+// ── 課程密碼（只有管理員；課程功能關閉時不顯示）──────────────────
+let allCourses = [], coursePick = null;
+async function showCourseButton() {
+  const btn = document.getElementById('btn-course-pw');
+  btn.style.display = 'none';
+  if (currentRole !== 'admin') return;
+  try {
+    const res = await fetch(`${BASE}/api/course.php`).then(r => r.json());
+    if (currentRole === 'admin' && res.data && res.data.mode !== 'off') btn.style.display = '';
+  } catch (e) { /* 連不上就不顯示 */ }
+}
+async function openCourseModal() {
+  hideMsg(document.getElementById('course-error'));
+  hideMsg(document.getElementById('course-ok'));
+  document.getElementById('course-search').value = '';
+  const wrap = document.getElementById('course-table-wrap');
+  wrap.textContent = '載入中…';
+  allCourses = [];
+  coursePick = null;
+  document.getElementById('course-modal-overlay').classList.add('show');
+  try {
+    const res = await apiPost(`${BASE}/api/course_admin.php`, { action: 'list' });
+    if (!res.success) { wrap.textContent = ''; showErr(document.getElementById('course-error'), res.message); return; }
+    allCourses = res.data.courses;
+    renderCourses();
+  } catch (e) { wrap.textContent = ''; showErr(document.getElementById('course-error'), '連線失敗'); }
+}
+function closeCourseModal() { document.getElementById('course-modal-overlay').classList.remove('show'); }
+
+function renderCourses() {
+  const q = document.getElementById('course-search').value.trim().toLowerCase();
+  const list = allCourses.filter(c => `${c.name} ${c.code} ${c.customer}`.toLowerCase().includes(q));
+  const wrap = document.getElementById('course-table-wrap');
+  if (!list.length) { wrap.textContent = allCourses.length ? '找不到符合的課程' : '目前沒有課程'; return; }
+  wrap.innerHTML = '<table class="user-table"><thead><tr><th>課程</th><th>結束日期</th><th>密碼</th><th>操作</th></tr></thead><tbody>' + list.map(c => `<tr>
+      <td><div style="font-weight:500">${esc(c.name)}</div><div style="font-size:.75rem;color:var(--muted)">代碼 ${esc(c.code)}，${c.devices} 台頭盔</div><div style="font-size:.75rem;color:var(--muted);word-break:break-all">${esc(c.customer)}</div></td>
+      <td style="white-space:nowrap">${esc(c.end_date)}${c.ended ? '<div style="font-size:.75rem;color:var(--muted)">已結束</div>' : ''}</td>
+      <td style="white-space:nowrap">${c.locked ? '有' : '沒有'}</td>
+      <td style="white-space:nowrap"><button class="act-btn" onclick="pickCourse(${c.id})">${c.locked ? '重設' : '設定'}</button></td>
+    </tr>` + (c.id === coursePick ? `<tr><td colspan="4" style="background:var(--panel)">
+      <form onsubmit="event.preventDefault(); saveCoursePw(${c.id})" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+        <input id="course-pw" class="fi" style="flex:1;min-width:180px" type="text" maxlength="72" autocomplete="off" aria-label="新的課程密碼" placeholder="新密碼，至少 8 個字">
+        <button class="btn-save" type="submit">儲存</button>
+        ${c.locked ? `<button class="btn-cancel" type="button" onclick="saveCoursePw(${c.id}, true)">取消密碼</button>` : ''}
+      </form>
+      <div style="font-size:.75rem;color:var(--muted);margin-top:.4rem">儲存後，已經開著這門課程的人要重新開啟。取消密碼後，知道客戶 Email 或課程代碼的人都能看到名單。</div>
+    </td></tr>` : '')).join('') + '</tbody></table>';
+}
+function pickCourse(id) {
+  coursePick = coursePick === id ? null : id;
+  hideMsg(document.getElementById('course-error'));
+  hideMsg(document.getElementById('course-ok'));
+  renderCourses();
+  if (coursePick) document.getElementById('course-pw').focus();
+}
+async function saveCoursePw(id, clear = false) {
+  const errEl = document.getElementById('course-error'), okEl = document.getElementById('course-ok');
+  const password = clear ? '' : document.getElementById('course-pw').value;
+  hideMsg(errEl); hideMsg(okEl);
+  if (!clear && !password) { showErr(errEl, '請輸入新密碼'); return; }
+  const btns = document.querySelectorAll('#course-table-wrap button');
+  btns.forEach(b => b.disabled = true);
+  try {
+    const res = await apiPost(`${BASE}/api/course_admin.php`, { action: 'set_password', id, password });
+    if (!res.success) { showErr(errEl, res.message); return; }
+    allCourses = res.data.courses;
+    coursePick = null;
+    renderCourses();
+    const c = allCourses.find(x => x.id === id);
+    showOk(okEl, `「${c ? c.name : ''}」${clear ? '已取消密碼' : '的密碼已更新，請把新密碼告訴客戶'}`);
+  } catch (e) { showErr(errEl, '連線失敗'); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+
 </script>
+<!-- MODAL: 課程密碼 -->
+<div class="modal-overlay" id="course-modal-overlay">
+  <div class="modal wide" style="max-height:90vh;overflow:auto">
+    <div class="modal-header">
+      <div class="modal-title">🔑 課程密碼</div>
+      <button class="modal-close" onclick="closeCourseModal()" aria-label="關閉">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-err" id="course-error"></div>
+      <div class="modal-ok" id="course-ok"></div>
+      <div class="field"><input id="course-search" class="fi" type="text" placeholder="搜尋課程名稱、代碼或客戶 Email" aria-label="搜尋課程" oninput="renderCourses()"></div>
+      <div id="course-table-wrap" class="course-table" style="overflow-x:auto;color:var(--text);font-size:.85rem"></div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: 使用者管理 -->
 <div class="modal-overlay" id="user-modal-overlay">
   <div class="modal wide">

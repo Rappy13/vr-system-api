@@ -5,6 +5,8 @@
   const KEY = 'fireaway.course';          // 分頁關閉就清掉
   const RECENT = 'fireaway.courses';      // 只記課程代碼和名稱，不記密碼
   let session = null, course = null, timer = 0;
+  let picking = '', byCode = false;       // 清單上正在輸入密碼的課程；是否改用代碼開啟
+  const taipeiToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   const $ = id => document.getElementById(id);
 
   fetch(API).then(r => r.json()).then(j => {
@@ -18,6 +20,7 @@
 
   async function call(action, data = {}) {
     let json;
+    const started = session;
     try {
       const res = await fetch(API, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -26,6 +29,7 @@
       json = await res.json();
       if (res.status === 401 && action !== 'login') close();
     } catch (e) { throw new Error('無法連線至伺服器'); }
+    if (started && session !== started) throw new Error(''); // 等待時已經離開這門課程
     if (!json.success) throw new Error(json.message);
     if (json.data?.session) {
       session = json.data.session;
@@ -37,6 +41,8 @@
 
   const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT)) || []; } catch { return []; } };
   function remember() {
+    const c = account?.courses.find(c => c.code === course.code); // 清單上的名稱、日期、密碼狀態跟著更新
+    if (c) Object.assign(c, { name: course.name, end_date: course.end_date, locked: course.locked, ended: course.end_date < taipeiToday() });
     const list = recent().filter(c => c.code !== course.code);
     list.unshift({ code: course.code, name: course.name });
     localStorage.setItem(RECENT, JSON.stringify(list.slice(0, 8)));
@@ -68,6 +74,9 @@
       .cs-mine { display: grid; gap: .5rem; margin-bottom: 1.25rem; max-height: 15rem; overflow-y: auto; }
       .cs-mine .cs-btn { display: flex; justify-content: space-between; gap: 1rem; text-align: left; white-space: normal; }
       .cs-mine .cs-btn[aria-pressed=true] { border-color: var(--accent); background: rgba(0,212,255,.1); }
+      .cs-list { max-height: none; }
+      .cs-list .cs-btn { padding: .9rem 1rem; font-size: .95rem; }
+      .cs-list b { font-weight: 600; overflow-wrap: anywhere; }
       .cs-mine span { color: #94a3b8; white-space: nowrap; }
       .cs-scroll { overflow-x: auto; }
       .cs-card table { min-width: 0; font-size: .88rem; }
@@ -101,7 +110,7 @@
     const open = () => { showPage('course'); say(''); render(); };
     btn.onclick = open;
     $('btn-download').before(btn);
-    // 教官不一定知道 Email，用課程代碼和密碼就能開啟
+    // 教官不一定知道 Email，用課程代碼就能開啟
     const direct = document.createElement('button');
     direct.className = 'btn-text';
     direct.id = 'btn-course-direct';
@@ -110,6 +119,7 @@
     $('entry-more').append(direct);
     document.addEventListener('account', () => { // 換帳號時一併關閉課程，避免下一個人看到姓名
       if (!account && session) { call('logout').catch(() => {}); close(); }
+      picking = ''; byCode = false;
       renderAccount();
       render();
     });
@@ -121,20 +131,20 @@
       <div class="result-header">
         <button class="btn-back" id="cs-back">← 返回</button>
         <div class="result-meta" id="cs-meta"></div>
-        <button class="btn-export" id="cs-close" hidden>關閉課程</button>
       </div>
       <div class="cs-msg" id="cs-msg" role="status"></div>
 
       <div class="cs-main" id="cs-gate">
         <form class="cs-card" id="cs-login">
-          <h2>開啟課程</h2>
-          <div id="cs-mine" class="cs-mine" hidden></div>
-          <div class="field-group"><label class="field-label" for="cs-l-code">課程代碼</label>
+          <h2 id="cs-l-title"></h2>
+          <div id="cs-mine" class="cs-mine cs-list"></div>
+          <div class="field-group" id="cs-l-codebox"><label class="field-label" for="cs-l-code">課程代碼</label>
             <input class="field-input" id="cs-l-code" list="cs-recent" maxlength="12" autocomplete="off" required>
             <datalist id="cs-recent"></datalist></div>
-          <div class="field-group"><label class="field-label" for="cs-l-pw">管理密碼</label>
-            <input class="field-input" id="cs-l-pw" type="password" autocomplete="current-password" required></div>
-          <button class="cs-btn primary">開啟</button>
+          <div class="field-group" id="cs-l-pwbox"><label class="field-label" for="cs-l-pw" id="cs-l-pwlabel"></label>
+            <input class="field-input" id="cs-l-pw" type="password" autocomplete="current-password"></div>
+          <button class="cs-btn primary" id="cs-l-go">開啟</button>
+          <button class="btn-text" type="button" id="cs-l-other"></button>
         </form>
         <form class="cs-card" id="cs-create">
           <h2>建立課程</h2>
@@ -148,9 +158,9 @@
             <input class="field-input" id="cs-c-serial" autocomplete="off" spellcheck="false" required></div>
           <div class="field-group cs-c-typed"><label class="field-label" for="cs-c-nick">頭盔名稱</label>
             <input class="field-input" id="cs-c-nick" maxlength="30" value="1 號機"></div>
-          <div class="field-group"><label class="field-label" for="cs-c-pw">設定管理密碼（至少 8 個字）</label>
-            <input class="field-input" id="cs-c-pw" type="password" minlength="8" autocomplete="new-password" required></div>
-          <p>看名單和修改課程都需要這組密碼。忘記密碼就無法再開啟，請妥善保存。</p>
+          <div class="field-group"><label class="field-label" for="cs-c-pw">管理密碼（選填，至少 8 個字）</label>
+            <input class="field-input" id="cs-c-pw" type="password" minlength="8" autocomplete="new-password"></div>
+          <p>留空就不用密碼，知道這個 Email 或課程代碼的人都能看到姓名、修改課程。有設密碼的話請記好，忘記就無法再開啟。</p>
           <button class="cs-btn primary">建立課程</button>
         </form>
       </div>
@@ -216,19 +226,39 @@
             <button class="cs-btn">儲存</button>
             <button class="cs-btn danger" type="button" id="cs-del">刪除課程和名單</button>
           </form>
+          <form class="cs-row" id="cs-pw" style="margin-top:1rem">
+            <input class="field-input" id="cs-p-new" type="password" aria-label="新的管理密碼" minlength="8" autocomplete="new-password" required>
+            <button class="cs-btn" id="cs-p-set"></button>
+            <button class="cs-btn" type="button" id="cs-p-clear">取消密碼</button>
+          </form>
           <p id="cs-keep" style="margin:1rem 0 0"></p>
         </section>
       </div>`;
     $('page-result').after(page);
 
-    $('cs-c-end').value = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-    $('cs-back').onclick = () => showPage(account ? 'menu' : 'entry');
-    $('cs-close').onclick = () => { call('logout').catch(() => {}); close(); };
-    form('cs-login', () => call('login', { code: val('cs-l-code'), password: $('cs-l-pw').value }));
+    $('cs-c-end').value = taipeiToday();
+    $('cs-back').onclick = () => { // 課程 → 課程清單 → 選單
+      say('');
+      if (!course) { showPage(account ? 'menu' : 'entry'); return; }
+      call('logout').catch(() => {});
+      close();
+      scrollTo(0, 0);
+    };
+    const login = async () => {
+      await call('login', { code: val('cs-l-code'), password: $('cs-l-pw').value });
+      picking = '';
+      scrollTo(0, 0);
+    };
+    form('cs-login', login);
+    $('cs-l-other').onclick = () => { byCode = !byCode; picking = ''; $('cs-l-code').value = ''; say(''); render(); };
+    form('cs-pw', async () => { await call('set_password', { password: $('cs-p-new').value }); return '已設定密碼，下次開啟這門課程要輸入'; });
+    click('cs-p-clear', async () => { await call('set_password', { password: '' }); return '已取消密碼，之後開啟這門課程不用輸入'; });
     form('cs-create', async () => {
       await call('create', { name: val('cs-c-name'), end_date: val('cs-c-end'), ...(account ? { account: account.id, headsets: picked() } : { serial_code: val('cs-c-serial'), nickname: val('cs-c-nick') }), password: $('cs-c-pw').value });
-      account?.courses.unshift({ code: course.code, name: course.name, end_date: course.end_date, ended: false });
-      return `課程已建立。課程代碼是 ${course.code}，下次開啟時要用。`;
+      account?.courses.unshift({ code: course.code, name: course.name, end_date: course.end_date, locked: course.locked, ended: false });
+      $('cs-c-name').value = '';
+      scrollTo(0, 0);
+      return `課程已建立，課程代碼是 ${course.code}`;
     });
     form('cs-dev', async () => {
       const list = $('cs-d-list'), nickname = val('cs-d-nick'), who = val('cs-d-serial');
@@ -259,10 +289,20 @@
       const b = e.target.closest('button');
       if (!b) return;
       $('cs-l-code').value = b.dataset.code;
+      $('cs-l-pw').value = '';
+      const c = account.courses.find(c => c.code === b.dataset.code);
+      if (!c.locked) {
+        run(b, async () => { try { await login(); } catch (e) { // 別人剛設了密碼
+          if (e.message.includes('密碼')) { c.locked = true; picking = c.code; render(); }
+          throw e;
+        } });
+        return;
+      }
+      picking = b.dataset.code; // 有密碼：在清單下方輸入
+      say('');
       render();
       $('cs-l-pw').focus();
     };
-    $('cs-l-code').oninput = () => render();
     click('cs-import', async () => {
       const rows = parse($('cs-text').value);
       if (!rows.length) throw new Error('請先輸入名單');
@@ -388,13 +428,22 @@
   function render() {
     if (!$('page-course')) return;
     $('cs-gate').hidden = !!course;
-    $('cs-body').hidden = $('cs-close').hidden = !course;
+    $('cs-body').hidden = !course;
     $('cs-recent').innerHTML = recent().map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('');
     const mine = account?.courses || [];
-    $('cs-mine').hidden = !mine.length;
-    const code = val('cs-l-code').toUpperCase();
-    $('cs-mine').innerHTML = mine.map(c => `<button type="button" class="cs-btn" data-code="${esc(c.code)}" aria-pressed="${c.code === code}">
-      ${esc(c.name)}<span>${c.ended ? '已結束' : `到 ${esc(c.end_date)}`}</span></button>`).join('');
+    const list = !!account && !byCode; // 從 Email 進入先看清單，教官直接用代碼
+    $('cs-l-title').textContent = list ? '課程清單' : '用代碼開啟課程';
+    $('cs-mine').hidden = !list;
+    $('cs-mine').innerHTML = mine.map(c => `<button type="button" class="cs-btn" data-code="${esc(c.code)}" aria-pressed="${c.code === picking}">
+      <b>${esc(c.name)}</b><span>${c.locked ? '要密碼・' : ''}${c.ended ? '已結束' : `到 ${esc(c.end_date)}`}</span></button>`).join('')
+      || '<p style="margin:0">還沒有課程，請用「建立課程」新增第一門。</p>';
+    $('cs-l-codebox').hidden = list;
+    $('cs-l-code').required = !list;
+    $('cs-l-pwbox').hidden = $('cs-l-go').hidden = list && !picking;
+    $('cs-l-pw').required = list && !!picking;
+    $('cs-l-pwlabel').textContent = list ? `「${mine.find(c => c.code === picking)?.name || ''}」的管理密碼` : '管理密碼（沒有設定就留空）';
+    $('cs-l-other').hidden = !account;
+    $('cs-l-other').textContent = list ? '用課程代碼開啟其他課程' : '回到課程清單';
     if (!course) { $('cs-meta').innerHTML = ''; return; }
 
     $('cs-meta').innerHTML = `
@@ -450,6 +499,9 @@
       $('cs-s-name').value = course.name;
       $('cs-s-end').value = course.end_date;
     }
+    $('cs-p-new').placeholder = course.locked ? '更換管理密碼（至少 8 個字）' : '目前不用密碼。要設定請輸入至少 8 個字';
+    $('cs-p-set').textContent = course.locked ? '更換密碼' : '設定密碼';
+    $('cs-p-clear').hidden = !course.locked;
     $('cs-keep').textContent = course.delete_date
       ? `姓名和員工編號會在 ${course.delete_date} 自動刪除，成績紀錄會保留。`
       : '姓名和員工編號不會自動刪除。不再需要時，請按「刪除課程和名單」，成績紀錄會保留。';

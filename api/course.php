@@ -65,10 +65,11 @@ function courseOpenSession(PDO $pdo, int $courseId): string {
 }
 
 function courseData(PDO $pdo, int $id): array {
-    $stmt = $pdo->prepare('SELECT code, name, end_date, join_open, join_token FROM Course WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT code, name, end_date, join_open, join_token, CHAR_LENGTH(password_hash) > 0 AS locked FROM Course WHERE id = ?');
     $stmt->execute([$id]);
     $c = $stmt->fetch();
     $c['join_open'] = (bool)$c['join_open'];
+    $c['locked']    = (bool)$c['locked'];
     $c['delete_date'] = COURSE_KEEP_DAYS <= 0 ? null : (new DateTime($c['end_date']))->modify('+' . (COURSE_KEEP_DAYS + 1) . ' days')->format('Y-m-d');
 
     $stmt = $pdo->prepare('SELECT id, serial_code, nickname, device_ids FROM CourseDevice WHERE course_id = ? ORDER BY id');
@@ -105,9 +106,8 @@ try {
     // ── 不需要 session ────────────────────────────────────────
     if ($action === 'create') {
         $name = courseStr($in, 'name', 60);
-        $pw   = (string)(is_string($in['password'] ?? null) ? $in['password'] : '');
+        $hash = coursePasswordHash($in);
         if ($name === '') sendResponse(false, '請輸入課程名稱', null, 400);
-        if (mb_strlen($pw) < 8 || strlen($pw) > 72) sendResponse(false, '管理密碼至少 8 個字', null, 400);
         $end    = courseEndDate(courseStr($in, 'end_date', 10));
         $serials = array_map(fn($s) => courseLicense($pdo, $s), courseSerials($pdo, $in));
 
@@ -124,7 +124,7 @@ try {
         } while ($stmt->fetchColumn());
         $pdo->beginTransaction();
         $pdo->prepare('INSERT INTO Course (code, join_token, name, customer, password_hash, end_date, created_at) VALUES (?,?,?,?,?,?,?)')
-            ->execute([$code, bin2hex(random_bytes(16)), $name, courseCustomer($pdo, $serials[0]), password_hash($pw, PASSWORD_DEFAULT), $end, courseNow()]);
+            ->execute([$code, bin2hex(random_bytes(16)), $name, courseCustomer($pdo, $serials[0]), $hash, $end, courseNow()]);
         $id = (int)$pdo->lastInsertId();
         foreach ($serials as $serial) courseAddDevice($pdo, $id, $serial, count($serials) === 1 ? courseStr($in, 'nickname', 30) : '');
         $session = courseOpenSession($pdo, $id);
@@ -141,7 +141,7 @@ try {
         }
         $pw = is_string($in['password'] ?? null) ? $in['password'] : '';
         // 沒有這門課程時也做一次比對，避免從回應時間分辨課程代碼是否存在
-        $ok = password_verify($pw, $c['password_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuW5mJ0ZV0l0yR3Yk3oG8bq2rXk7H9tSe');
+        $ok = $c && $c['password_hash'] === '' || password_verify($pw, $c['password_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuW5mJ0ZV0l0yR3Yk3oG8bq2rXk7H9tSe');
         if (!$c || !$ok) {
             if ($c) {
                 $pdo->prepare('UPDATE Course SET locked_until = IF(fails + 1 >= ?, ?, NULL), fails = IF(fails + 1 >= ?, 0, fails + 1) WHERE id = ?')
@@ -197,6 +197,12 @@ try {
             if ($name === '') sendResponse(false, '請輸入課程名稱', null, 400);
             $pdo->prepare('UPDATE Course SET name = ?, end_date = ?, join_open = ? WHERE id = ?')
                 ->execute([$name, courseEndDate(courseStr($in, 'end_date', 10)), empty($in['join_open']) ? 0 : 1, $id]);
+            break;
+
+        case 'set_password': // 設定、更換或取消密碼。其他人已經開著的畫面要重新開啟
+            $pdo->prepare('UPDATE Course SET password_hash = ?, fails = 0, locked_until = NULL WHERE id = ?')
+                ->execute([coursePasswordHash($in), $id]);
+            $pdo->prepare('DELETE FROM CourseSession WHERE course_id = ? AND token_hash <> ?')->execute([$id, hash('sha256', $token)]);
             break;
 
         case 'delete':

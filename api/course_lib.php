@@ -146,6 +146,15 @@ function courseAccountLicenses(PDO $pdo, string $id): array {
     return $stmt->fetchAll();
 }
 
+/** 管理密碼是選填：空字串代表這門課程不用密碼。 */
+function coursePasswordHash(array $in): string {
+    $pw = $in['password'] ?? null;
+    if (!is_string($pw)) sendResponse(false, '密碼格式錯誤', null, 400);
+    if ($pw === '') return '';
+    if (mb_strlen($pw) < 8 || strlen($pw) > 72) sendResponse(false, '管理密碼至少 8 個字，不用密碼就留空', null, 400);
+    return password_hash($pw, PASSWORD_DEFAULT);
+}
+
 /** 同一個客戶：授權的 Email 相同；沒有 Email 就只算這一組序號。 */
 function courseCustomer(PDO $pdo, string $serial): string {
     $stmt = $pdo->prepare('SELECT email FROM License WHERE serial_code = ?');

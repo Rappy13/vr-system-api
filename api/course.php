@@ -51,7 +51,7 @@ function courseData(PDO $pdo, int $id): array {
     $stmt->execute([$id]);
     $c = $stmt->fetch();
     $c['join_open'] = (bool)$c['join_open'];
-    $c['delete_date'] = (new DateTime($c['end_date']))->modify('+' . (COURSE_KEEP_DAYS + 1) . ' days')->format('Y-m-d');
+    $c['delete_date'] = COURSE_KEEP_DAYS <= 0 ? null : (new DateTime($c['end_date']))->modify('+' . (COURSE_KEEP_DAYS + 1) . ' days')->format('Y-m-d');
 
     $stmt = $pdo->prepare('SELECT id, serial_code, nickname, device_ids FROM CourseDevice WHERE course_id = ? ORDER BY id');
     $stmt->execute([$id]);

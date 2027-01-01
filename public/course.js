@@ -341,6 +341,8 @@
       $('cs-s-name').value = course.name;
       $('cs-s-end').value = course.end_date;
     }
-    $('cs-keep').textContent = `姓名和員工編號會在 ${course.delete_date} 自動刪除，成績紀錄會保留。`;
+    $('cs-keep').textContent = course.delete_date
+      ? `姓名和員工編號會在 ${course.delete_date} 自動刪除，成績紀錄會保留。`
+      : '姓名和員工編號不會自動刪除。不再需要時，請按「刪除課程和名單」，成績紀錄會保留。';
   }
 })();

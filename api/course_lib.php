@@ -7,7 +7,7 @@
 //   on                正式開放
 require_once __DIR__ . '/config.php';
 
-const COURSE_KEEP_DAYS    = 30;   // 課程結束後幾天自動刪除整份名單
+const COURSE_KEEP_DAYS    = 0;    // 課程結束後幾天自動刪除整份名單；0 = 不自動刪除。網頁上的說明會跟著變
 const COURSE_MAX_DAYS     = 366;  // 課程最長天數
 const COURSE_MAX_ENTRIES  = 500;  // 每門課程人數上限
 const COURSE_MAX_DEVICES  = 50;
@@ -58,7 +58,7 @@ function courseRandom(int $len): string {
     return $s;
 }
 
-/** 第一次使用時建立資料表，並清掉過期的名單。 */
+/** 第一次使用時建立資料表，並清掉過期的登入（有設定保留天數時，也清掉過期的名單）。 */
 function courseDb(): PDO {
     $pdo = getDBConnection();
     // 和舊資料表的定序可能不同，所以不直接 JOIN 舊表的文字欄位，一律先查出來再當參數用
@@ -116,9 +116,11 @@ function courseDb(): PDO {
 }
 
 function coursePurge(PDO $pdo): void {
-    $stmt = $pdo->prepare('SELECT id FROM Course WHERE end_date < ?');
-    $stmt->execute([courseToday(-COURSE_KEEP_DAYS)]);
-    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) courseDelete($pdo, (int)$id);
+    if (COURSE_KEEP_DAYS > 0) {
+        $stmt = $pdo->prepare('SELECT id FROM Course WHERE end_date < ?');
+        $stmt->execute([courseToday(-COURSE_KEEP_DAYS)]);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) courseDelete($pdo, (int)$id);
+    }
     $pdo->prepare('DELETE FROM CourseSession WHERE expires_at < ?')->execute([courseNow()]);
 }
 

@@ -15,5 +15,8 @@ RUN set -e; \
     rm -f /app/public/debug.php /app/api/test_proxy.php /app/api/license_mgr.php; \
     if grep -rn "vr-system-api.onrender.com" /app; then echo "還有檔案連到線上後台，停止建置"; exit 1; fi
 
+ARG GIT_REV=
+RUN echo "$GIT_REV" > /app/public/version.txt
+
 WORKDIR /app/public
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD curl -fsS -o /dev/null http://localhost/ || exit 1

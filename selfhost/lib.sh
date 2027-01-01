@@ -51,3 +51,28 @@ replace_db() {
     db_root -e "DROP DATABASE vr_import"
     docker compose start web
 }
+
+# 更新和自動更新不能同時執行
+lock_update() { exec 9>/run/firevr-update.lock; flock "$@" 9; }
+
+# 目前程式的版本，更新後可從 /version.txt 查看
+code_rev() { git -C .. log -1 --format='%h %cs'; }
+
+# 確認後台能正常回應、查得到資料庫，而且跑的是指定的版本
+check_web() {
+    local port base path body code
+    port=$(get_env WEB_PORT); base="http://localhost:${port:-8080}"
+    [ "$(curl -fsS -m 10 "$base/version.txt")" = "$1" ] || { echo "版本不對"; return 1; }
+    for path in license.html record.html; do
+        curl -fsS -m 10 -o /dev/null "$base/$path" || { echo "$path 打不開"; return 1; }
+    done
+    for path in 'load_license.php?serial_code=__check__' 'load_vr_record.php?user=__check__' \
+                validate_license.php save_vr_record.php update_license.php login.php; do
+        # 查詢不存在的資料或不完整的請求，正常時會回傳 JSON，不會寫入任何東西
+        body=$(curl -sS -m 10 -w '\n%{http_code}' "$base/api/$path") || { echo "$path 沒有回應"; return 1; }
+        code=${body##*$'\n'}
+        if [ "$code" -ge 500 ] || [[ "$body" != '{'*'"success"'* ]]; then
+            echo "$path 回應異常"; return 1
+        fi
+    done
+}

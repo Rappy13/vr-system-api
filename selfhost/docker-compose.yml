@@ -1,0 +1,78 @@
+name: firevr
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    <<: *common
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --default-time-zone=${DB_TIME_ZONE:-+00:00}
+      - --sql-mode=${DB_SQL_MODE-ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:?請先執行 setup.sh}
+      MYSQL_DATABASE: vr_system
+      MYSQL_USER: vr_app
+      MYSQL_PASSWORD: ${DB_PASS:?請先執行 setup.sh}
+    volumes:
+      - db_data:/var/lib/mysql
+    stop_grace_period: 1m
+    healthcheck:
+      # 走 TCP，才不會在第一次初始化的暫時伺服器階段就誤判完成
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -u$$MYSQL_USER -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  web:
+    <<: *common
+    build:
+      context: ..
+      dockerfile: selfhost/Dockerfile
+      args:
+        GIT_REV: ${GIT_REV:-}
+    image: firevr-web
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_HOST: db
+      DB_NAME: vr_system
+      DB_USER: vr_app
+      DB_PASS: ${DB_PASS}
+      DOWNLOAD_URL: ${DOWNLOAD_URL:-}
+      COURSE_ROSTER: ${COURSE_ROSTER:-off}
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+  backup:
+    <<: *common
+    image: mysql:8.4
+    depends_on:
+      db: { condition: service_healthy }
+    entrypoint: ["bash", "/backup.sh", "loop"]
+    init: true
+    environment:
+      TZ: CST-8   # 台灣時間（UTC+8）
+      MYSQL_PWD: ${DB_ROOT_PASS}
+      BACKUP_HOUR: ${BACKUP_HOUR:-03}
+      KEEP_DAYS: ${KEEP_DAYS:-30}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+
+  tunnel:
+    <<: *common
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    depends_on: [web]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+
+volumes:
+  db_data:

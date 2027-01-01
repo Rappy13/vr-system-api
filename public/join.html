@@ -56,7 +56,9 @@ async function call(data) {
 }
 call({}).then(d => {
   $('title').textContent = d.course;
-  $('notice').textContent = `我同意主辦單位蒐集姓名和員工編號，只用於這次訓練的報到和成績對照，並在課程結束後約 ${d.keep_days} 天自動刪除。需要提早刪除可告訴教官。`;
+  $('notice').textContent = '我同意主辦單位蒐集姓名和員工編號，只用於訓練的報到和成績對照，' + (d.keep_days > 0
+    ? `並在課程結束後約 ${d.keep_days} 天自動刪除。需要提早刪除可告訴教官。`
+    : '並保留到主辦單位刪除為止。需要刪除可告訴教官。');
   $('form').hidden = false;
 }).catch(e => { $('title').textContent = '無法登記'; $('err').textContent = e.message; });
 $('form').onsubmit = async e => {

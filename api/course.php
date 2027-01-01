@@ -51,7 +51,7 @@ function courseData(PDO $pdo, int $id): array {
     $stmt->execute([$id]);
     $c = $stmt->fetch();
     $c['join_open'] = (bool)$c['join_open'];
-    $c['delete_date'] = (new DateTime($c['end_date']))->modify('+' . (COURSE_KEEP_DAYS + 1) . ' days')->format('Y-m-d');
+    $c['delete_date'] = COURSE_KEEP_DAYS <= 0 ? null : (new DateTime($c['end_date']))->modify('+' . (COURSE_KEEP_DAYS + 1) . ' days')->format('Y-m-d');
 
     $stmt = $pdo->prepare('SELECT id, serial_code, nickname, device_ids FROM CourseDevice WHERE course_id = ? ORDER BY id');
     $stmt->execute([$id]);
@@ -60,6 +60,8 @@ function courseData(PDO $pdo, int $id): array {
         'nickname' => $d['nickname'],
         'serial'   => '…' . mb_substr($d['serial_code'], -4),
         'linked'   => $d['device_ids'] !== '[]',
+        // this：只用這門課程；other：正在用別的課程，這門的名單不會出現；all：沒有選定
+        'current'  => match (courseCurrent($pdo, $d['serial_code'])) { $id => 'this', 0 => 'all', default => 'other' },
     ], $stmt->fetchAll());
 
     $stmt = $pdo->prepare('SELECT id, code, name, employee_no, source, status, device_row, claimed_at, created_at FROM CourseEntry WHERE course_id = ? ORDER BY id DESC');
@@ -219,7 +221,24 @@ try {
                 ->execute([json_encode(courseBoundDevices($pdo, $serial)), $rowId]);
             break;
 
+        case 'set_current': // 同一天有好幾場時，選定頭盔只顯示哪一場。id 是頭盔，沒有 id 就是這門課程的全部頭盔
+            $on   = !empty($in['on']);
+            $stmt = $pdo->prepare('SELECT serial_code FROM CourseDevice WHERE course_id = ? AND (id = ? OR ? = 0)');
+            $stmt->execute([$id, $rowId, $rowId]);
+            $serials = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            if (!$serials) sendResponse(false, '找不到這台頭盔', null, 404);
+            $stmt = $pdo->prepare('SELECT 1 FROM Course WHERE id = ? AND end_date >= ?');
+            $stmt->execute([$id, courseToday()]);
+            if ($on && !$stmt->fetchColumn()) sendResponse(false, '這門課程已經結束，請先延後結束日期', null, 409);
+            foreach ($serials as $s) {
+                if ($on) $pdo->prepare('REPLACE INTO CourseCurrent (serial_code, course_id) VALUES (?,?)')->execute([$s, $id]);
+                else $pdo->prepare('DELETE FROM CourseCurrent WHERE serial_code = ? AND course_id = ?')->execute([$s, $id]);
+            }
+            break;
+
         case 'delete_device':
+            $pdo->prepare('DELETE x FROM CourseCurrent x JOIN CourseDevice d ON d.serial_code = x.serial_code AND d.course_id = x.course_id
+                           WHERE d.id = ? AND d.course_id = ?')->execute([$rowId, $id]);
             $pdo->prepare('DELETE FROM CourseDevice WHERE id = ? AND course_id = ?')->execute([$rowId, $id]);
             break;
 

@@ -7,7 +7,7 @@
 //   on                正式開放
 require_once __DIR__ . '/config.php';
 
-const COURSE_KEEP_DAYS    = 30;   // 課程結束後幾天自動刪除整份名單
+const COURSE_KEEP_DAYS    = 0;    // 課程結束後幾天自動刪除整份名單；0 = 不自動刪除。網頁上的說明會跟著變
 const COURSE_MAX_DAYS     = 366;  // 課程最長天數
 const COURSE_MAX_ENTRIES  = 500;  // 每門課程人數上限
 const COURSE_MAX_DEVICES  = 50;
@@ -58,7 +58,7 @@ function courseRandom(int $len): string {
     return $s;
 }
 
-/** 第一次使用時建立資料表，並清掉過期的名單。 */
+/** 第一次使用時建立資料表，並清掉過期的登入（有設定保留天數時，也清掉過期的名單）。 */
 function courseDb(): PDO {
     $pdo = getDBConnection();
     // 和舊資料表的定序可能不同，所以不直接 JOIN 舊表的文字欄位，一律先查出來再當參數用
@@ -111,19 +111,27 @@ function courseDb(): PDO {
         course_id INT NOT NULL,
         KEY idx_course (course_id)
     ) {$opt}");
+    // 頭盔目前使用哪門課程。沒有設定時，頭盔會顯示所有進行中課程的名單
+    $pdo->exec("CREATE TABLE IF NOT EXISTS CourseCurrent (
+        serial_code VARCHAR(100) PRIMARY KEY,
+        course_id INT NOT NULL,
+        KEY idx_course (course_id)
+    ) {$opt}");
     coursePurge($pdo);
     return $pdo;
 }
 
 function coursePurge(PDO $pdo): void {
-    $stmt = $pdo->prepare('SELECT id FROM Course WHERE end_date < ?');
-    $stmt->execute([courseToday(-COURSE_KEEP_DAYS)]);
-    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) courseDelete($pdo, (int)$id);
+    if (COURSE_KEEP_DAYS > 0) {
+        $stmt = $pdo->prepare('SELECT id FROM Course WHERE end_date < ?');
+        $stmt->execute([courseToday(-COURSE_KEEP_DAYS)]);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) courseDelete($pdo, (int)$id);
+    }
     $pdo->prepare('DELETE FROM CourseSession WHERE expires_at < ?')->execute([courseNow()]);
 }
 
 function courseDelete(PDO $pdo, int $id): void {
-    foreach (['CourseEntry', 'CourseDevice', 'CourseSession', 'CourseRecord'] as $t) {
+    foreach (['CourseEntry', 'CourseDevice', 'CourseSession', 'CourseRecord', 'CourseCurrent'] as $t) {
         $pdo->prepare("DELETE FROM {$t} WHERE course_id = ?")->execute([$id]);
     }
     $pdo->prepare('DELETE FROM Course WHERE id = ?')->execute([$id]);
@@ -213,6 +221,13 @@ function courseLinkRecords(PDO $pdo, int $courseId, string $code): int {
         $n += $link->rowCount();
     }
     return $n;
+}
+
+/** 這台頭盔目前選定的課程；沒有選，或選的課程已經結束，就回傳 0。 */
+function courseCurrent(PDO $pdo, string $serial): int {
+    $stmt = $pdo->prepare('SELECT c.id FROM CourseCurrent x JOIN Course c ON c.id = x.course_id WHERE x.serial_code = ? AND c.end_date >= ?');
+    $stmt->execute([$serial, courseToday()]);
+    return (int)$stmt->fetchColumn();
 }
 
 /** 這個序號目前綁定的頭盔。加入課程時記下來，之後才綁定的裝置看不到名單。 */

@@ -101,6 +101,9 @@
       @media print { body * { visibility: hidden; } #cs-print, #cs-print * { visibility: visible; color: #000 !important; } #cs-print { position: fixed; inset: 0; text-align: center; border: 0; background: #fff; } .cs-qr { width: 60vmin; height: 60vmin; margin: 2rem auto; } #cs-print .cs-row { display: block; } #cs-print button, #cs-print .noprint { display: none; } }`;
     document.head.appendChild(css);
 
+    // 內部試用時，使用說明也要帶著參數才會顯示課程的章節
+    document.querySelectorAll('a[href="record_manual.html"]').forEach(a => { a.href += location.search; });
+
     const s = document.createElement('script');
     s.src = 'res/qrcode.js';
     s.onload = () => course && render();

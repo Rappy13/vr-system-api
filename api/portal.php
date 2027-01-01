@@ -15,7 +15,7 @@ try {
     $pdo     = getDBConnection();
     $isEmail = str_contains($id, '@');
     $rows    = courseAccountLicenses($pdo, $id);
-    if (!$rows) sendResponse(false, $isEmail ? '找不到這個 Email，請確認後再試' : '找不到這組序號，請確認後再試', null, 404);
+    if (!$rows) sendResponse(false, $isEmail ? '找不到這個 Email，請確認後再試' : '找不到資料，請確認 Email 後再試', null, 404);
 
     $courses = [];
     if (courseEnabled()) {

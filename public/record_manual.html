@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FireAway XR 訓練紀錄系統 — 使用說明</title>
+<title>FireAway XR 綜合設定系統 — 使用說明</title>
 <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/Rappy13/vr-system-api/main/public/res/Fire_away_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -168,8 +168,15 @@ body::before {
   text-align: center; font-size: .9rem; font-family: 'Rajdhani', sans-serif; letter-spacing: 1px;
 }
 
+.mock-item { border: 1px solid var(--border); border-radius: 8px; padding: .7rem 1rem; }
+.mock-item + .mock-item { margin-top: .5rem; }
+.mock-item b { display: block; color: var(--text); font-size: .9rem; }
+.mock-item span { color: var(--muted); font-size: .78rem; }
+[hidden] { display: none !important; }
+
 /* ── Info cards ── */
 .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
+.steps + .info-grid { margin-top: 1rem; }
 .info-card {
   background: var(--panel); border: 1px solid var(--border);
   border-radius: 10px; padding: 1rem 1.2rem;
@@ -246,17 +253,27 @@ body::before {
     <img src="https://raw.githubusercontent.com/Rappy13/vr-system-api/main/public/res/Fire_away_icon.png" alt="icon">
     <div>
       <div class="sidebar-logo-text">FireAway XR</div>
-      <div class="sidebar-logo-sub">訓練紀錄系統說明</div>
+      <div class="sidebar-logo-sub">綜合設定系統說明</div>
     </div>
   </div>
   <div class="nav-section-title">使用指南</div>
   <a class="nav-link active" href="#intro"><span class="nav-icon">📖</span>系統簡介</a>
-  <a class="nav-link" href="#search"><span class="nav-icon">🔍</span>查詢訓練紀錄</a>
+  <a class="nav-link" href="#enter"><span class="nav-icon">✉</span>進入系統</a>
+  <a class="nav-link" href="#search"><span class="nav-icon">🔍</span>看成績</a>
   <a class="nav-link" href="#result"><span class="nav-icon">📊</span>查詢結果頁面</a>
+  <a class="nav-link" href="#curve"><span class="nav-icon">📈</span>噴灑過程曲線圖</a>
   <a class="nav-link" href="#scene-filter"><span class="nav-icon">🎯</span>場景篩選</a>
   <a class="nav-link" href="#columns"><span class="nav-icon">📋</span>欄位說明</a>
   <a class="nav-link" href="#rating"><span class="nav-icon">🏅</span>綜合評定說明</a>
   <a class="nav-link" href="#export"><span class="nav-icon">⬇</span>匯出 CSV</a>
+  <a class="nav-link" href="#download"><span class="nav-icon">📦</span>下載 APK</a>
+  <div class="nav-section-title" data-course hidden>課程與名單</div>
+  <a class="nav-link" href="#course" data-course hidden><span class="nav-icon">🗂</span>建立與開啟課程</a>
+  <a class="nav-link" href="#roster" data-course hidden><span class="nav-icon">👥</span>加入學員</a>
+  <a class="nav-link" href="#headset" data-course hidden><span class="nav-icon">🥽</span>頭盔與選人</a>
+  <a class="nav-link" href="#course-result" data-course hidden><span class="nav-icon">✅</span>課程成績</a>
+  <a class="nav-link" href="#unregistered" data-course hidden><span class="nav-icon">❓</span>未登記的成績</a>
+  <a class="nav-link" href="#course-set" data-course hidden><span class="nav-icon">⚙</span>課程設定與密碼</a>
 </nav>
 
 <!-- ══ MAIN ══ -->
@@ -268,8 +285,8 @@ body::before {
       <img src="https://raw.githubusercontent.com/Rappy13/vr-system-api/main/public/res/Fire_away_icon.png" alt="icon">
     </div>
     <div>
-      <div class="hero-title">FireAway XR 訓練紀錄系統</div>
-      <div class="hero-sub">本說明文件介紹如何使用訓練紀錄查詢系統，包含查詢方式、結果頁面各功能操作，以及欄位與評分的詳細說明。</div>
+      <div class="hero-title">FireAway XR 綜合設定系統</div>
+      <div class="hero-sub">本說明文件介紹如何使用綜合設定系統：用一組 Email 進入後，可以查看成績和噴灑過程曲線圖<span data-course hidden>、管理課程與學員名單</span>，以及下載頭盔軟體。</div>
     </div>
   </div>
 
@@ -280,45 +297,82 @@ body::before {
       <div class="section-title">系統簡介</div>
     </div>
     <p style="font-size:.9rem;color:var(--muted);line-height:1.8;margin-bottom:1rem">
-      訓練紀錄查詢系統可讓您透過 <strong style="color:var(--text)">Email</strong> 搜尋指定使用者在特定日期或日期區間內的所有 VR 消防訓練紀錄，並以試算表方式呈現各項評估結果。
+      綜合設定系統把頭盔相關的功能放在同一個入口。輸入頭盔綁定的 <strong style="color:var(--text)">Email</strong>，就能選擇要使用的功能，不用另外註冊或輸入驗證碼。
     </p>
     <div class="info-grid">
       <div class="info-card">
-        <div class="info-card-title">🔍 查詢方式</div>
-        <div class="info-card-body">輸入使用者 <strong>Email</strong> 與訓練日期，即可撈取對應訓練資料。</div>
+        <div class="info-card-title">🔍 看成績</div>
+        <div class="info-card-body">依<strong>單日</strong>或<strong>日期區間</strong>查詢訓練紀錄，可篩選場景、匯出 <strong>CSV</strong>。</div>
       </div>
       <div class="info-card">
-        <div class="info-card-title">📅 日期模式</div>
-        <div class="info-card-body">支援<strong>單日</strong>與<strong>日期區間</strong>兩種搜尋模式。</div>
+        <div class="info-card-title">📈 噴灑過程曲線圖</div>
+        <div class="info-card-body">看一次滅火從頭到尾的距離、藥劑、掃射、抬手角度和瞄準高度。</div>
       </div>
       <div class="info-card">
-        <div class="info-card-title">🎯 場景篩選</div>
-        <div class="info-card-body">查詢結果可依照<strong>場景</strong>即時篩選，快速聚焦特定訓練項目。</div>
+        <div class="info-card-title">📦 下載 APK</div>
+        <div class="info-card-body">取得最新版的頭盔軟體。</div>
       </div>
-      <div class="info-card">
-        <div class="info-card-title">⬇ 匯出功能</div>
-        <div class="info-card-body">可將目前篩選結果匯出為 <strong>CSV</strong>，方便後續整理與報告。</div>
+      <div class="info-card" data-course hidden>
+        <div class="info-card-title">🗂 課程與名單</div>
+        <div class="info-card-body">建立課程、加入學員，讓學員在頭盔上<strong>選自己的名字</strong>再測驗，成績會自動對應到人。</div>
       </div>
     </div>
   </section>
 
-  <!-- 2. 查詢 -->
-  <section class="section" id="search">
+  <!-- 2. 進入系統 -->
+  <section class="section" id="enter">
     <div class="section-header">
       <div class="section-num">2</div>
-      <div class="section-title">查詢訓練紀錄</div>
+      <div class="section-title">進入系統</div>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">輸入頭盔綁定的 Email</div>
+          <div class="step-desc">輸入購買或開通時登記的 <strong>Email</strong>，按「<strong>進入</strong>」。</div>
+          <div class="ui-mock" style="margin-top:.75rem">
+            <div class="mock-label">Email</div>
+            <div class="mock-input">請輸入頭盔綁定的EMAIL</div>
+            <div class="mock-query-btn">進入</div>
+          </div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">選擇要使用的功能</div>
+          <div class="step-desc">進入後會看到選單，點選需要的項目。</div>
+          <div class="ui-mock" style="margin-top:.75rem">
+            <div class="mock-item"><b>看成績</b><span>依日期查詢訓練紀錄，可匯出 CSV</span></div>
+            <div class="mock-item" data-course hidden><b>課程與名單</b><span>建立課程、匯入學員、現場掃碼登記</span></div>
+            <div class="mock-item"><b>下載 APK</b><span>取得最新版頭盔軟體</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">換一個帳號</div>
+          <div class="step-desc">要改看其他 Email 的資料時，按選單右上角的「<strong>換一個帳號</strong>」。關閉瀏覽器分頁後，下次要重新輸入 Email。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 看成績 -->
+  <section class="section" id="search">
+    <div class="section-header">
+      <div class="section-num">3</div>
+      <div class="section-title">看成績</div>
     </div>
 
     <div class="steps">
       <div class="step">
         <div class="step-num">1</div>
         <div class="step-body">
-          <div class="step-title">輸入使用者 Email</div>
-          <div class="step-desc">在第一個欄位輸入使用者的 <strong>Email 帳號</strong>，系統將自動查找對應的使用者資料。</div>
-          <div class="ui-mock" style="margin-top:.75rem">
-            <div class="mock-label">Email</div>
-            <div class="mock-input">student@example.com</div>
-          </div>
+          <div class="step-title">選擇頭盔</div>
+          <div class="step-desc">在選單點「<strong>看成績</strong>」。這個 Email 有好幾台頭盔時，可以選其中一台，或一次看全部；只有一台時不會出現這個欄位。</div>
         </div>
       </div>
 
@@ -371,17 +425,17 @@ body::before {
     </div>
   </section>
 
-  <!-- 3. 查詢結果 -->
+  <!-- 4. 查詢結果 -->
   <section class="section" id="result">
     <div class="section-header">
-      <div class="section-num">3</div>
+      <div class="section-num">4</div>
       <div class="section-title">查詢結果頁面</div>
     </div>
     <p style="font-size:.88rem;color:var(--muted);margin-bottom:1rem">查詢完成後自動進入結果頁面，頂部資訊列顯示使用者名稱、查詢日期與符合條件的筆數。</p>
     <div class="info-grid">
       <div class="info-card">
-        <div class="info-card-title">← 返回查詢</div>
-        <div class="info-card-body">返回查詢頁，可重新輸入條件查詢其他使用者。</div>
+        <div class="info-card-title">← 返回</div>
+        <div class="info-card-body">返回上一頁，可以改選頭盔或日期再查一次。</div>
       </div>
       <div class="info-card">
         <div class="info-card-title">⬇ 匯出 CSV</div>
@@ -398,10 +452,37 @@ body::before {
     </div>
   </section>
 
-  <!-- 4. 場景篩選 -->
+  <!-- 5. 噴灑過程曲線圖 -->
+  <section class="section" id="curve">
+    <div class="section-header">
+      <div class="section-num">5</div>
+      <div class="section-title">噴灑過程曲線圖</div>
+    </div>
+    <p style="font-size:.88rem;color:var(--muted);margin-bottom:1rem">有記錄噴灑過程的那一次操作，會在結果表格裡出現「<strong style="color:var(--text)">曲線圖</strong>」按鈕，點開就能看整個過程。</p>
+    <table class="table-demo" style="margin:1rem 0">
+      <thead><tr><th>曲線</th><th>說明</th></tr></thead>
+      <tbody>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">與火源距離</td><td style="text-align:left;color:var(--muted)">噴灑時離火源幾公尺</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">藥劑剩餘量</td><td style="text-align:left;color:var(--muted)">滅火器還剩多少藥劑（%）</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">左右掃射頻率</td><td style="text-align:left;color:var(--muted)">每秒左右掃幾次，虛線是參考值 1.2</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">抬手角度</td><td style="text-align:left;color:var(--muted)">握噴嘴的手抬起的角度，虛線是參考值 80°</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">瞄準高度</td><td style="text-align:left;color:var(--muted)">瞄準點和火源底部的高低差，色帶範圍 ±0.3 公尺代表瞄準良好</td></tr>
+      </tbody>
+    </table>
+    <div class="callout info">
+      <span class="callout-icon">💡</span>
+      <div class="callout-body">橫軸是<strong>第一次噴灑後經過的秒數</strong>，線條中斷代表停止噴灑。滑過或點選曲線可以看當下的數值，下方的「原始數值」有完整表格。</div>
+    </div>
+    <div class="callout warn">
+      <span class="callout-icon">⚠</span>
+      <div class="callout-body">較舊版本的頭盔軟體不會記錄曲線，所以那些紀錄沒有「曲線圖」按鈕，成績本身不受影響。</div>
+    </div>
+  </section>
+
+  <!-- 6. 場景篩選 -->
   <section class="section" id="scene-filter">
     <div class="section-header">
-      <div class="section-num">4</div>
+      <div class="section-num">6</div>
       <div class="section-title">場景篩選</div>
     </div>
     <p style="font-size:.88rem;color:var(--muted);margin-bottom:1rem">位於資訊列與表格之間，可快速篩選要顯示的場景種類。</p>
@@ -446,10 +527,10 @@ body::before {
     </div>
   </section>
 
-  <!-- 5. 欄位說明 -->
+  <!-- 7. 欄位說明 -->
   <section class="section" id="columns">
     <div class="section-header">
-      <div class="section-num">5</div>
+      <div class="section-num">7</div>
       <div class="section-title">欄位說明</div>
     </div>
     <p style="font-size:.88rem;color:var(--muted);margin-bottom:1.25rem">試算表共分為四個群組，以下分群說明各欄位意義。</p>
@@ -505,10 +586,10 @@ body::before {
     </div>
   </section>
 
-  <!-- 6. 評分說明 -->
+  <!-- 8. 評分說明 -->
   <section class="section" id="rating">
     <div class="section-header">
-      <div class="section-num">6</div>
+      <div class="section-num">8</div>
       <div class="section-title">綜合評定說明</div>
     </div>
     <p style="font-size:.88rem;color:var(--muted);margin-bottom:1.25rem">每次操作的綜合評定依照完成品質與速度分為以下等級：</p>
@@ -546,10 +627,10 @@ body::before {
     </div>
   </section>
 
-  <!-- 7. 匯出 CSV -->
+  <!-- 9. 匯出 CSV -->
   <section class="section" id="export">
     <div class="section-header">
-      <div class="section-num">7</div>
+      <div class="section-num">9</div>
       <div class="section-title">匯出 CSV</div>
     </div>
     <div class="steps">
@@ -581,10 +662,265 @@ body::before {
     </div>
   </section>
 
+  <!-- 10. 下載 APK -->
+  <section class="section" id="download">
+    <div class="section-header">
+      <div class="section-num">10</div>
+      <div class="section-title">下載 APK</div>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">點選「下載 APK」</div>
+          <div class="step-desc">在選單點「<strong>下載 APK</strong>」，系統會確認這個 Email 有沒有下載權限。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">點選下載連結</div>
+          <div class="step-desc">確認後下方會出現下載連結，點開就能下載最新版的頭盔軟體。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. 建立與開啟課程 -->
+  <section class="section" id="course" data-course hidden>
+    <div class="section-header">
+      <div class="section-num">11</div>
+      <div class="section-title">建立與開啟課程</div>
+    </div>
+    <p style="font-size:.88rem;color:var(--muted);margin-bottom:1rem">一場訓練建立一門課程，學員名單和成績就會集中在一起。在選單點「<strong style="color:var(--text)">課程與名單</strong>」進入。</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">建立課程</div>
+          <div class="step-desc">填寫<strong>課程名稱</strong>和<strong>結束日期</strong>，按「<strong>建立課程</strong>」。頭盔會自動帶入；這個 Email 有好幾台時，勾選要用的即可。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">記下課程代碼</div>
+          <div class="step-desc">建立後會得到一組 6 碼的<strong>課程代碼</strong>。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">開啟現有課程</div>
+          <div class="step-desc">「<strong>課程清單</strong>」會列出這個 Email 的頭盔有用到的課程，點一下就能開啟和編輯。有設密碼的課程會先要求輸入密碼。</div>
+        </div>
+      </div>
+    </div>
+    <div class="callout info">
+      <span class="callout-icon">💡</span>
+      <div class="callout-body">教官不知道 Email 也能開啟課程：在首頁點「<strong>我是教官，用課程代碼開啟課程</strong>」，輸入課程代碼，有設密碼時再輸入密碼。</div>
+    </div>
+  </section>
+
+  <!-- 12. 加入學員 -->
+  <section class="section" id="roster" data-course hidden>
+    <div class="section-header">
+      <div class="section-num">12</div>
+      <div class="section-title">加入學員</div>
+    </div>
+    <p style="font-size:.88rem;color:var(--muted);margin-bottom:1rem">有三種方式，可以混著用。加入後，頭盔就能選到這些人。</p>
+    <table class="table-demo" style="margin:1rem 0">
+      <thead><tr><th>方式</th><th>怎麼做</th><th>適合</th></tr></thead>
+      <tbody>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">匯入名單</td><td style="text-align:left;color:var(--muted)">每行一個人：姓名,員工編號。可以從 Excel 複製貼上，或選擇 CSV 檔，再按「加入名單」</td><td style="text-align:left;color:var(--muted)">事先有名單</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">現場掃碼登記</td><td style="text-align:left;color:var(--muted)">學員用手機掃描課程頁的 QR code，自己填姓名。QR code 可以列印，也可以隨時暫停登記</td><td style="text-align:left;color:var(--muted)">一個一個來的學員</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">新增學員</td><td style="text-align:left;color:var(--muted)">在名單下方填姓名，按「新增」</td><td style="text-align:left;color:var(--muted)">臨時加一兩位</td></tr>
+      </tbody>
+    </table>
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-card-title">員工編號可以留空</div>
+        <div class="info-card-body">有填的話，同一個人參加這個 Email 的不同課程，會沿用<strong>同一組代碼</strong>，方便對照歷次成績。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">代碼會自動產生</div>
+        <div class="info-card-body">「現有代碼」通常留空。只有舊生要沿用上次的代碼，或替已經測完的人補上姓名時才需要填。</div>
+      </div>
+    </div>
+    <div style="height:.25rem"></div>
+    <table class="table-demo" style="margin:1rem 0">
+      <thead><tr><th>狀態</th><th>意思</th></tr></thead>
+      <tbody>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">等候中</td><td style="text-align:left;color:var(--muted)">還沒有測驗</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">測驗中</td><td style="text-align:left;color:var(--muted)">已經在頭盔上選了這個人</td></tr>
+        <tr><td style="text-align:left;font-weight:600;white-space:nowrap">已完成</td><td style="text-align:left;color:var(--muted)">這門課程已經有他的成績</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 13. 頭盔與選人 -->
+  <section class="section" id="headset" data-course hidden>
+    <div class="section-header">
+      <div class="section-num">13</div>
+      <div class="section-title">頭盔與選人</div>
+    </div>
+    <p style="font-size:.88rem;color:var(--muted);margin-bottom:1rem">課程裡的頭盔會顯示這門課程的名單，學員選自己的名字再開始測驗。</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">打開名單</div>
+          <div class="step-desc">選好場景後，在待機畫面<strong>按下</strong>前端操控桿（皮管端）的搖桿。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">選名字</div>
+          <div class="step-desc">搖桿<strong>往上、往下推</strong>移動，也可以用 X／Y。按 <strong>A</strong> 選取，按 <strong>Menu</strong> 返回。為了保護個資，頭盔上的姓名會遮住一部分。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">開始測驗</div>
+          <div class="step-desc">回到待機畫面後照平常的方式開始，成績會自動記在這個人名下。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <div class="step-title">換人或不選人</div>
+          <div class="step-desc">再打開名單就能改選別人。選最上面的「<strong>不選人（隨機代碼）</strong>」會改用隨機代碼；沒有選人時不會出現這一列。</div>
+        </div>
+      </div>
+    </div>
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-card-title">加入其他頭盔</div>
+        <div class="info-card-body">在課程頁的「頭盔」填<strong>那台頭盔綁定的 Email</strong>，按「加入頭盔」。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">同一天有好幾場</div>
+        <div class="info-card-body">換場前按「<strong>改用這門課程</strong>」，頭盔就只顯示這一場的名單。沒有指定時，會顯示所有進行中課程的名單。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">頭盔上沒有名單</div>
+        <div class="info-card-body">先確認頭盔有連上網路。換過頭盔或重新安裝軟體後，要在課程頁按「<strong>重新連結</strong>」。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">返回選單之後</div>
+        <div class="info-card-body">重新選場景後會變回隨機代碼，請<strong>先選場景，再選人</strong>。</div>
+      </div>
+    </div>
+    <div class="callout warn">
+      <span class="callout-icon">⚠</span>
+      <div class="callout-body">選名字需要支援課程名單的頭盔軟體。水帶模式不能選名字，也不會上傳成績。</div>
+    </div>
+  </section>
+
+  <!-- 14. 課程成績 -->
+  <section class="section" id="course-result" data-course hidden>
+    <div class="section-header">
+      <div class="section-num">14</div>
+      <div class="section-title">課程成績</div>
+    </div>
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-card-title">整門課程</div>
+        <div class="info-card-body">按名單標題旁的「<strong>查看課程成績</strong>」，會列出這門課程所有人的成績。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">單一學員</div>
+        <div class="info-card-body">按學員那一列的「<strong>成績</strong>」，會列出他在這個 Email 所有課程的成績。</div>
+      </div>
+    </div>
+    <div class="callout info">
+      <span class="callout-icon">💡</span>
+      <div class="callout-body">從課程開啟的成績會顯示<strong>姓名</strong>，匯出的 CSV 也會多出姓名、員工編號和課程。從「看成績」查詢時只會顯示代碼。</div>
+    </div>
+  </section>
+
+  <!-- 15. 未登記的成績 -->
+  <section class="section" id="unregistered" data-course hidden>
+    <div class="section-header">
+      <div class="section-num">15</div>
+      <div class="section-title">未登記的成績</div>
+    </div>
+    <p style="font-size:.88rem;color:var(--muted);margin-bottom:1rem">學員沒有選名字就測驗時，成績會用隨機代碼保存，並列在課程頁的「未登記的成績」。沒有這種成績時不會出現這一區。</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">找出是誰</div>
+          <div class="step-desc">依代碼、時間、頭盔和場景判斷是哪一位學員。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">填上姓名</div>
+          <div class="step-desc">填寫姓名後按「<strong>歸進課程</strong>」，成績就會算進這門課程，學員也會加進名單。</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">歸錯的時候</div>
+          <div class="step-desc">從名單<strong>刪除</strong>那個人，他的成績就會回到「未登記的成績」，可以重新歸類。</div>
+        </div>
+      </div>
+    </div>
+    <div class="callout info">
+      <span class="callout-icon">💡</span>
+      <div class="callout-body">列出的是這門課程的頭盔，從<strong>建立課程當天到結束日期</strong>、還沒歸到任何課程的成績。同一天有好幾門課程時，每一門都會列出，請看時間確認是哪一場的人。</div>
+    </div>
+  </section>
+
+  <!-- 16. 課程設定與密碼 -->
+  <section class="section" id="course-set" data-course hidden>
+    <div class="section-header">
+      <div class="section-num">16</div>
+      <div class="section-title">課程設定與密碼</div>
+    </div>
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-card-title">修改名稱和日期</div>
+        <div class="info-card-body">在「課程設定」改好後按「<strong>儲存</strong>」。過了結束日期，頭盔就不會再顯示這門課程的名單。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">管理密碼（選填）</div>
+        <div class="info-card-body">至少 8 個字。設定後，開啟課程要先輸入密碼，之後可以隨時更換或取消。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">忘記密碼</div>
+        <div class="info-card-body">請聯絡系統管理員重設。</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-title">刪除課程和名單</div>
+        <div class="info-card-body">按兩次確認後，課程和姓名會刪除，<strong>成績紀錄會保留</strong>。姓名不會自動刪除，不再需要時請手動刪除。</div>
+      </div>
+    </div>
+    <div class="callout warn">
+      <span class="callout-icon">⚠</span>
+      <div class="callout-body">沒有設密碼的課程，<strong>知道 Email 或課程代碼的人都能看到姓名、修改或刪除課程</strong>。名單有個資時，建議設定密碼。</div>
+    </div>
+  </section>
+
 </main>
 </div>
 
 <script>
+const BASE = 'https://vr-system-api.onrender.com';
+// 課程的章節和 record.html 的入口一致：功能沒有開放時不顯示
+fetch(`${BASE}/api/course.php`).then(r => r.json()).then(j => {
+  const mode = j?.data?.mode;
+  if (mode !== 'on' && !(mode === 'preview' && new URLSearchParams(location.search).get('courses') === '1')) return;
+  document.querySelectorAll('[data-course]').forEach(e => { e.hidden = false; });
+  const at = location.hash && document.querySelector(location.hash);
+  if (at) at.scrollIntoView();
+}).catch(() => {});
+
 // Highlight active nav link on scroll
 const sections = document.querySelectorAll('.section');
 const navLinks  = document.querySelectorAll('.nav-link');

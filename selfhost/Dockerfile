@@ -17,6 +17,8 @@ RUN set -e; \
 
 ARG GIT_REV=
 RUN echo "$GIT_REV" > /app/public/version.txt
+# JS 網址帶上版本，更新後瀏覽器和 Cloudflare 才不會繼續用舊的
+RUN sed -i -E "s#(<script src=\"[a-z]+\.js)(\?v=[^\"]*)?\"#\1?v=${GIT_REV%% *}\"#" /app/public/*.html
 
 WORKDIR /app/public
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD curl -fsS -o /dev/null http://localhost/ || exit 1

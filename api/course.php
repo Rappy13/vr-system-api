@@ -88,8 +88,8 @@ function courseData(PDO $pdo, int $id): array {
     $stmt = $pdo->prepare('SELECT id, code, name, employee_no, source, status, device_row, claimed_at, created_at FROM CourseEntry WHERE course_id = ? ORDER BY id DESC');
     $stmt->execute([$id]);
     $stale = courseNow(-COURSE_CLAIM_SEC);
-    $c['entries'] = array_map(function ($e) use ($stale) {
-        if ($e['status'] === 'testing' && $e['claimed_at'] < $stale) $e['status'] = 'waiting';
+    $c['entries'] = array_map(function ($e) use ($stale, $pdo, $id) {
+        if ($e['status'] === 'testing' && $e['claimed_at'] < $stale) $e['status'] = courseIdleStatus($pdo, $id, $e['code']);
         $e['id'] = (int)$e['id'];
         $e['device_row'] = $e['device_row'] === null ? null : (int)$e['device_row'];
         unset($e['claimed_at']);

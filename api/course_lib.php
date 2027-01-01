@@ -297,6 +297,18 @@ function courseUnclaimed(PDO $pdo, int $courseId, string $code = ''): array {
     return array_map(fn($g) => ['devices' => array_values(array_unique($g['devices'])), 'scenes' => array_values(array_unique($g['scenes']))] + $g, array_values($out));
 }
 
+/** 「測驗中」放開或過期之後的狀態：在這門課程已經有成績的人回到已完成，不會變成等候中。 */
+function courseIdleStatus(PDO $pdo, int $courseId, string $code): string {
+    $stmt = $pdo->prepare('SELECT objectId FROM VR_Player_Record WHERE player_id = ? AND CAST(player_id AS BINARY) = CAST(? AS BINARY)');
+    $stmt->execute([$code, $code]);
+    foreach (array_chunk($stmt->fetchAll(PDO::FETCH_COLUMN), 500) as $ids) {
+        $stmt = $pdo->prepare('SELECT 1 FROM CourseRecord WHERE course_id = ? AND record_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') LIMIT 1');
+        $stmt->execute(array_merge([$courseId], $ids));
+        if ($stmt->fetchColumn()) return 'done';
+    }
+    return 'waiting';
+}
+
 /** 這台頭盔目前選定的課程；沒有選，或選的課程已經結束，就回傳 0。 */
 function courseCurrent(PDO $pdo, string $serial): int {
     $stmt = $pdo->prepare('SELECT c.id FROM CourseCurrent x JOIN Course c ON c.id = x.course_id WHERE x.serial_code = ? AND c.end_date >= ?');

@@ -40,26 +40,29 @@ try {
         foreach ($rows as $cid => $r) {
             $stmt = $pdo->prepare(
                 "SELECT id, code, name, status, device_row, claimed_at FROM CourseEntry WHERE course_id = ?
-                 ORDER BY (status = 'done'), id DESC"
+                 ORDER BY id DESC"
             );
             $stmt->execute([$cid]);
+            $part = ['todo' => [], 'done' => []]; // 已完成的排在後面
             foreach ($stmt->fetchAll() as $e) {
                 $busy = $e['status'] === 'testing' && $e['claimed_at'] >= $stale && (int)$e['device_row'] !== (int)$r['id'];
-                $list[] = [
+                $status = $busy || $e['status'] !== 'testing' ? $e['status'] : courseIdleStatus($pdo, $cid, $e['code']);
+                $part[$status === 'done' ? 'done' : 'todo'][] = [
                     'id'     => (int)$e['id'],
                     'code'   => $e['code'],
                     'name'   => courseMaskName($e['name']),
                     'course' => $r['name'],
-                    'status' => $busy ? 'testing' : ($e['status'] === 'done' ? 'done' : 'waiting'),
+                    'status' => $status,
                 ];
             }
+            array_push($list, ...$part['todo'], ...$part['done']);
         }
         sendResponse(true, 'OK', ['entries' => $list, 'courses' => count($rows), 'need_link' => !$rows && $needLink]);
     }
 
     if ($action === 'claim' || $action === 'release') {
         $pdo->beginTransaction();
-        $stmt = $pdo->prepare('SELECT id, course_id, status, device_row, claimed_at FROM CourseEntry WHERE id = ? FOR UPDATE');
+        $stmt = $pdo->prepare('SELECT id, course_id, code, status, device_row, claimed_at FROM CourseEntry WHERE id = ? FOR UPDATE');
         $stmt->execute([(int)($in['entry_id'] ?? 0)]);
         $e   = $stmt->fetch();
         $row = $e ? ($rows[(int)$e['course_id']] ?? null) : null;
@@ -73,8 +76,8 @@ try {
             $pdo->prepare("UPDATE CourseEntry SET status = 'testing', device_row = ?, claimed_at = ? WHERE id = ?")
                 ->execute([$row['id'], courseNow(), $e['id']]);
         } elseif ($e['status'] === 'testing' && $mine) {
-            $pdo->prepare("UPDATE CourseEntry SET status = 'waiting', device_row = NULL, claimed_at = NULL WHERE id = ?")
-                ->execute([$e['id']]);
+            $pdo->prepare("UPDATE CourseEntry SET status = ?, device_row = NULL, claimed_at = NULL WHERE id = ?")
+                ->execute([courseIdleStatus($pdo, (int)$e['course_id'], $e['code']), $e['id']]);
         }
         $pdo->commit();
         sendResponse(true, 'OK');
